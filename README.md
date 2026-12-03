@@ -15,7 +15,7 @@
 
 ## 現況
 
-已搬入：`common`（`table_chunk_format`、取消訊號 `cancellation`、schema 快取 `schema_cache`、回應契約基底 `contract_model`、`omittable`）、`rag`（融合、精排、收斂、評估指標、知識庫儲存契約 `kb_store`）、`pdf`（文字層預檢、逐字幾何、逐行座標、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
+已搬入：`common`（`table_chunk_format`、取消訊號 `cancellation`、schema 快取 `schema_cache`、回應契約基底 `contract_model`、`omittable`、例外轉文字 `exc_text`）、`rag`（融合、精排、收斂、評估指標、知識庫儲存契約 `kb_store`）、`pdf`（文字層預檢、逐字幾何、逐行座標、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
 
 ## 如何被消費
 
@@ -26,7 +26,7 @@
 dependencies = ["envai-core"]
 
 [tool.uv.sources]
-envai-core = { git = "https://github.com/elihu0211/env-ai-core", tag = "v0.5.0" }
+envai-core = { git = "https://github.com/elihu0211/env-ai-core", tag = "v0.7.0" }
 ```
 
 本機同時開發兩個倉時，用不進版控的本機覆寫指向本機路徑（`path = "../env-ai-core", editable = true`）。
