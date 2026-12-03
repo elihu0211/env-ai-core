@@ -19,6 +19,7 @@
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from envai_core.common.table_chunk_format import table_chunk_source_text
 from envai_core.rag.rerank import RerankResult, filter_by_rerank_score
@@ -27,13 +28,13 @@ from envai_core.rag.rerank import RerankResult, filter_by_rerank_score
 # 判準是版面特徵、不看語意；正文偶爾出現的省略號不會後接頁碼、也不會連續多筆。
 _TOC_ENTRY_RE = re.compile(r"(?:[.．·…]\s?){4,}\s*(?:[0-9]+(?:[-–－][0-9]+)?|[ivxIVX]+)(?![0-9A-Za-z])")
 
-#: 低於此筆數視為正文偶發的引導符，不判為目錄。
-MIN_TOC_ENTRIES = 3
+#: 低於此筆數視為正文偶發的引導符，不判為目錄；消費端文件若條列密度不同可覆寫。
+MIN_TOC_ENTRIES: Final = 3
 
 
-def is_table_of_contents_chunk(text: str) -> bool:
+def is_table_of_contents_chunk(text: str, *, min_entries: int = MIN_TOC_ENTRIES) -> bool:
     """目錄／表目錄／圖目錄類片段：同一片段內有多筆「標題＋點線＋頁碼」。"""
-    return len(_TOC_ENTRY_RE.findall(text)) >= MIN_TOC_ENTRIES
+    return len(_TOC_ENTRY_RE.findall(text)) >= min_entries
 
 
 def dedupe_by_text_overlap[T](

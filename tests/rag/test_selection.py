@@ -144,3 +144,9 @@ def test_no_tables_is_falsy():
 def test_table_of_contents_needs_several_dotted_entries():
     assert is_table_of_contents_chunk("第一章 緒論....1\n第二章 方法 . . . . 5\n附錄…………iii")
     assert not is_table_of_contents_chunk("第一章 緒論....1\n內文提到……但沒有頁碼。")
+
+
+def test_table_of_contents_min_entries_is_overridable():
+    two_entries = "第一章 緒論....1\n第二章 方法 . . . . 5"
+    assert not is_table_of_contents_chunk(two_entries)
+    assert is_table_of_contents_chunk(two_entries, min_entries=2)
