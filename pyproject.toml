@@ -1,6 +1,6 @@
 [project]
 name = "envai-core"
-version = "0.2.0"
+version = "0.3.0"
 description = "跨專案共用的資料清洗與 RAG 核心函式庫"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -12,9 +12,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# 搬 envai_core.pdf（PDF 結構還原：pdf_text_layer/pdf_glyphs/box_drawing_tables 等）時補
-# pypdf／pdfplumber／pypdfium2／docutils，版本下限照搬時當下的 CVE 修補版本重新核對，不沿用舊版號。
-pdf = []
+# envai_core.pdf：text_layer／glyphs／rasterize 用 pypdfium2＋pillow（下限沿用消費端已核對過的版本）。
+# 之後搬表格重建時再補 pdfplumber／docutils，版本下限照搬時當下的 CVE 修補版本重新核對，不沿用舊版號。
+pdf = [
+    "pypdfium2>=5.12.1",
+    "pillow>=13.0.0",  # rasterize 的 render().to_pil()
+]
 # 搬 envai_core.ingest（parse_worker：chunker/ocr_engine/docling_layout 等）時補 docling，
 # 連帶 torch-cpu index（見 chepb-env-ai 根 pyproject.toml 的 [tool.uv.index]／[tool.uv.sources] 寫法)。
 ingest = []

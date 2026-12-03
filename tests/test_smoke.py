@@ -1,5 +1,7 @@
+from importlib.metadata import version
+
 import envai_core
 
 
-def test_package_importable() -> None:
-    assert envai_core.__version__ == "0.1.0"
+def test_package_version_matches_installed_metadata() -> None:
+    assert envai_core.__version__ == version("envai-core")
