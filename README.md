@@ -8,14 +8,14 @@
 |---|---|---|
 | `envai_core.common` | 例外轉文字、回應契約基底、取消訊號、schema 快取等通用工具 | 極輕 |
 | `envai_core.rag` | RRF 融合、精排、收斂去重、排序指標、知識庫儲存抽象與 Port；I/O adapter 另放 `rag/adapters/` | 輕（純函式與值型別，不碰 I/O） |
-| `envai_core.pdf` | PDF 結構還原：文字層預檢（`text_layer`）、逐字幾何（`text_geometry`、`glyphs`）、整頁影像化（`rasterize`）、跨頁重複頁首頁尾（`page_furniture`）；表格重建待搬 | 中（`pypdfium2`＋`pillow`；表格重建會再加 `pdfplumber`） |
+| `envai_core.pdf` | PDF 結構還原：文字層預檢（`text_layer`）、逐字幾何（`text_geometry`、`glyphs`）、逐行座標（`line_geometry`）、整頁影像化（`rasterize`）、跨頁重複頁首頁尾（`page_furniture`）；表格重建待搬 | 中（`pypdfium2`＋`pillow`；表格重建會再加 `pdfplumber`） |
 | `envai_core.ingest` | 文件解析管線：切塊、OCR、Docling 版面分析 | 重（`docling`＋`torch`-cpu） |
 
 依賴方向：`common` 不依賴任何人；`rag`／`pdf` 可依賴 `common`；`ingest` 可依賴 `common`＋`pdf`；禁止反向。
 
 ## 現況
 
-已搬入：`common.table_chunk_format`、`rag`（融合、精排、收斂、評估指標）、`pdf`（文字層預檢、逐字幾何、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
+已搬入：`common.table_chunk_format`、`rag`（融合、精排、收斂、評估指標）、`pdf`（文字層預檢、逐字幾何、逐行座標、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
 
 ## 如何被消費
 
@@ -33,5 +33,5 @@ envai-core = { git = "https://github.com/elihu0211/env-ai-core", tag = "v0.3.0" 
 
 ## Extras
 
-- `envai-core[pdf]`：`envai_core.pdf` 所需的 `pypdfium2`、`pillow`。沒裝時除了純 Python 的 `envai_core.pdf.text_geometry`，其餘 `pdf` 模組（`glyphs`、`text_layer`、`rasterize`、`page_furniture`）import 都會失敗。
+- `envai-core[pdf]`：`envai_core.pdf` 所需的 `pypdfium2`、`pillow`。沒裝時除了純 Python 的 `envai_core.pdf.text_geometry`、`envai_core.pdf.line_geometry`，其餘 `pdf` 模組（`glyphs`、`text_layer`、`rasterize`、`page_furniture`）import 都會失敗。
 - `envai-core[ingest]`：疊加文件解析管線（含 `docling`／`torch`-cpu），目前為空殼，搬入程式碼時一併補依賴。
