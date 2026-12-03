@@ -7,7 +7,7 @@
 | 子套件 | 內容 | 依賴重量 |
 |---|---|---|
 | `envai_core.common` | 回應契約基底、取消訊號、schema 快取、可省略欄位宣告等通用工具；例外轉文字待搬 | 極輕（只依賴 `pydantic`） |
-| `envai_core.rag` | RRF 融合、精排、收斂去重、排序指標、知識庫儲存抽象與 Port；I/O adapter 另放 `rag/adapters/` | 輕（純函式與值型別，不碰 I/O） |
+| `envai_core.rag` | RRF 融合、精排、收斂去重、排序指標、知識庫儲存契約（`kb_store`：值型別、例外與 Port，只有契約、沒有實作）；I/O adapter 另放 `rag/adapters/` | 輕（純函式與值型別，不碰 I/O） |
 | `envai_core.pdf` | PDF 結構還原：文字層預檢（`text_layer`）、逐字幾何（`text_geometry`、`glyphs`）、逐行座標（`line_geometry`）、整頁影像化（`rasterize`）、跨頁重複頁首頁尾（`page_furniture`）；表格重建待搬 | 中（`pypdfium2`＋`pillow`；表格重建會再加 `pdfplumber`） |
 | `envai_core.ingest` | 文件解析管線：切塊、OCR、Docling 版面分析 | 重（`docling`＋`torch`-cpu） |
 
@@ -15,7 +15,7 @@
 
 ## 現況
 
-已搬入：`common`（`table_chunk_format`、取消訊號 `cancellation`、schema 快取 `schema_cache`、回應契約基底 `contract_model`、`omittable`）、`rag`（融合、精排、收斂、評估指標）、`pdf`（文字層預檢、逐字幾何、逐行座標、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
+已搬入：`common`（`table_chunk_format`、取消訊號 `cancellation`、schema 快取 `schema_cache`、回應契約基底 `contract_model`、`omittable`）、`rag`（融合、精排、收斂、評估指標、知識庫儲存契約 `kb_store`）、`pdf`（文字層預檢、逐字幾何、逐行座標、整頁影像化、重複頁首頁尾）。`rag/adapters/`、`ingest` 與 `pdf` 的表格重建尚未搬。搬遷清單與順序見 `chepb-env-ai` backend 的 `docs/rag.md` 階段表與本倉的遷移規劃。
 
 ## 如何被消費
 
