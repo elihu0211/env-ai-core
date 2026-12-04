@@ -1,6 +1,6 @@
 [project]
 name = "envai-core"
-version = "0.7.0"
+version = "0.8.0"
 description = "跨專案共用的資料清洗與 RAG 核心函式庫"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -18,9 +18,15 @@ pdf = [
     "pypdfium2>=5.12.1",
     "pillow>=13.0.0",  # rasterize 的 render().to_pil()
 ]
-# 搬 envai_core.ingest（parse_worker：chunker/ocr_engine/docling_layout 等）時補 docling，
-# 連帶 torch-cpu index（見 chepb-env-ai 根 pyproject.toml 的 [tool.uv.index]／[tool.uv.sources] 寫法)。
-ingest = []
+# envai_core.ingest.ocr：RapidOCR（ONNX Runtime；3.10 起附 PP-OCRv6 small 辨識模型）
+ocr = [
+    "rapidocr>=3.10.0",
+]
+# 搬 envai_core.ingest 其餘模組（docling_layout／chunker 等）時補 docling，
+# 連帶 torch-cpu index（見消費端根 pyproject.toml 的 [tool.uv.index]／[tool.uv.sources] 寫法）。
+ingest = [
+    "envai-core[ocr]",
+]
 
 [dependency-groups]
 dev = [
