@@ -1,0 +1,131 @@
+"""通用 OCR 契約、限定解碼、行過濾與工廠測試（全合成測資，不依賴 rapidocr 與 numpy）。"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from envai_core.ingest import ocr
+from envai_core.ingest.ocr import (
+    BanCharsDecoder,
+    OcrEngine,
+    OcrPage,
+    RapidOcrConfig,
+    RapidOcrEngine,
+    banned_indices,
+    create_ocr_engine,
+    has_han,
+    keep_line,
+    load_banned_chars,
+    register_ocr_engine,
+    registered_ocr_engines,
+)
+
+
+class _FakePreds:
+    """不依賴 numpy 的 3D 機率陣列替身，驗證 BanCharsDecoder 不修改原陣列。"""
+
+    def __init__(self, data: list[list[list[float]]]) -> None:
+        self.data = [[list(step) for step in batch] for batch in data]
+
+    def copy(self) -> _FakePreds:
+        return _FakePreds(self.data)
+
+    def __setitem__(self, key: tuple[slice, slice, list[int]], value: float) -> None:
+        _, _, indices = key
+        for batch in self.data:
+            for step in batch:
+                for idx in indices:
+                    step[idx] = value
+
+    def argmax_first_batch(self) -> list[int]:
+        return [max(range(len(step)), key=step.__getitem__) for step in self.data[0]]
+
+
+def test_load_banned_chars_skips_comments_and_blank_lines(tmp_path: Path) -> None:
+    f1 = tmp_path / "a.txt"
+    f1.write_text("# comment\n\n甲乙\n  丙  \n", encoding="utf-8")
+    f2 = tmp_path / "b.txt"
+    f2.write_text("# another\n丁\n", encoding="utf-8")
+    assert load_banned_chars(f1, f2) == "甲乙丙丁"
+
+
+def test_banned_indices_maps_matching_chars_only() -> None:
+    assert banned_indices({"甲": 3, "乙": 4, "丙": 7, "a": 1}, "甲丙戊") == [3, 7]
+    assert banned_indices({"a": 1}, "") == []
+
+
+def test_banned_indices_raises_when_nonempty_chars_match_nothing() -> None:
+    with pytest.raises(RuntimeError, match="no banned characters"):
+        banned_indices({"a": 1, "b": 2}, "甲乙")
+
+
+def test_ban_chars_decoder_zeros_banned_probs_without_mutating_input() -> None:
+    def decoder(preds: _FakePreds) -> list[int]:
+        return preds.argmax_first_batch()
+
+    preds = _FakePreds([[[0.0, 0.0, 0.0, 0.9, 0.1], [0.0, 0.0, 0.8, 0.0, 0.0]]])
+    out = BanCharsDecoder(decoder, [3])(preds)
+    assert out == [4, 2]
+    assert preds.data[0][0][3] == 0.9
+
+
+def test_has_han_and_keep_line_filter_low_score_non_han_only() -> None:
+    assert has_han("測試")
+    assert not has_han("ABC-123")
+    assert not keep_line("OMG", 0.55)
+    assert keep_line("ISO 14001", 0.95)
+    assert keep_line("測試", 0.12)
+    assert not keep_line("", 0.99)
+    assert keep_line("OMG", 0.55, non_han_min_score=0.5)
+
+
+def test_create_ocr_engine_returns_rapidocr_by_default() -> None:
+    cfg = RapidOcrConfig(threads=2, banned_chars="甲")
+    engine = create_ocr_engine(config=cfg)
+    assert isinstance(engine, RapidOcrEngine)
+    assert isinstance(engine, OcrEngine)
+    assert engine.config == cfg
+    assert "rapidocr" in registered_ocr_engines()
+
+
+def test_register_custom_ocr_engine_and_unknown_kind_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ocr, "_FACTORIES", dict(ocr._FACTORIES))
+
+    class _FakeEngine:
+        def recognize(self, image_bgr: Any) -> OcrPage:
+            return OcrPage((10, 10), ("ok",), (0.99,), ((),), ((),))
+
+    register_ocr_engine("fake_vlm", lambda **_: _FakeEngine())
+    engine = create_ocr_engine("FAKE_VLM")
+    assert isinstance(engine, OcrEngine)
+    assert engine.recognize(None).texts == ("ok",)
+
+    with pytest.raises(ValueError, match="must not be empty"):
+        register_ocr_engine("   ", lambda: _FakeEngine())
+
+    with pytest.raises(ValueError, match="unknown ocr engine kind"):
+        create_ocr_engine("nonexistent")
+
+
+def test_ocr_module_respects_layer_boundary_and_lazy_import() -> None:
+    """ingest.ocr 不得 import rag，且頂層不得 import rapidocr／docling。"""
+    tree = ast.parse(Path(ocr.__file__).read_text(encoding="utf-8"))
+    top_imports: list[str] = []
+    all_imports: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            top_imports.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top_imports.append(node.module)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            all_imports.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            all_imports.append(node.module)
+
+    assert not any(m.startswith("envai_core.rag") for m in all_imports)
+    assert not any(m.startswith(("rapidocr", "docling")) for m in top_imports)
