@@ -117,6 +117,9 @@ class RapidOcrConfig:
     threads: int | None = None
     banned_chars: str = ""
     """限定解碼要排除的字元集合；空字串表示不限制。"""
+    max_side_len: int = 2000
+    """整頁影像長邊上限（RapidOCR ``Global.max_side_len``）：超過就整張縮小，偵測與辨識都用縮小後的影像。
+    放寬到讓約 216 dpi 的 A4 不縮小，字元錯誤率差不到 0.3 個百分點、反而慢約 6%，所以維持 RapidOCR 預設。"""
     rec_min_width: int = 320
     rec_batch_num: int = 6
     non_han_min_score: float = 0.6
@@ -151,16 +154,17 @@ class RapidOcrEngine:
                         "Rec.ocr_version": OCRVersion.PPOCRV6,
                         "Rec.model_type": ModelType.SMALL,
                         "Global.use_cls": cfg.use_cls,
+                        "Global.max_side_len": cfg.max_side_len,
+                        "Rec.rec_img_shape": [3, 48, cfg.rec_min_width],
+                        "Rec.rec_batch_num": cfg.rec_batch_num,
                         "EngineConfig.onnxruntime.intra_op_num_threads": cfg.threads or onnx_threads(),
                         "EngineConfig.onnxruntime.inter_op_num_threads": 1,
                     }
                 )
-                # rapidocr 3.10 起模型延遲到第一次辨字才建，需先載入再套用解碼與輸入形狀設定。
-                engine._load_det_model()
-                rec = engine._load_rec_model()
-                rec.rec_image_shape = [3, 48, cfg.rec_min_width]
-                rec.rec_batch_num = cfg.rec_batch_num
                 if cfg.banned_chars:
+                    # RapidOCR 沒有公開的解碼掛鉤：限定解碼要包住辨識模型的 postprocess_op，
+                    # 而 3.10 起模型延遲到第一次辨字才建，只能先用它的載入方法建出辨識模型。
+                    rec = engine._load_rec_model()
                     indices = banned_indices(rec.postprocess_op.dict, cfg.banned_chars)
                     rec.postprocess_op = BanCharsDecoder(rec.postprocess_op, indices)
                 self._engine = engine

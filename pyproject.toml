@@ -18,9 +18,11 @@ pdf = [
     "pypdfium2>=5.12.1",
     "pillow>=13.0.0",  # rasterize 的 render().to_pil()
 ]
-# envai_core.ingest.ocr：RapidOCR（ONNX Runtime；3.10 起附 PP-OCRv6 small 辨識模型）
+# envai_core.ingest.ocr：RapidOCR（3.10 起附 PP-OCRv6 small 辨識模型）。RapidOcrEngine 固定用 ONNX Runtime 推論，
+# 而 rapidocr 不把任何推論引擎列為依賴，所以 onnxruntime 要自己宣告，否則只裝這個 extra 的引擎載不起來。
 ocr = [
     "rapidocr>=3.10.0",
+    "onnxruntime>=1.20",
 ]
 # 搬 envai_core.ingest 其餘模組（docling_layout／chunker 等）時補 docling，
 # 連帶 torch-cpu index（見消費端根 pyproject.toml 的 [tool.uv.index]／[tool.uv.sources] 寫法）。
