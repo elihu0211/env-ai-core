@@ -129,3 +129,65 @@ def test_ocr_module_respects_layer_boundary_and_lazy_import() -> None:
 
     assert not any(m.startswith("envai_core.rag") for m in all_imports)
     assert not any(m.startswith(("rapidocr", "docling")) for m in top_imports)
+
+
+class _FakeRapidOcrModule:
+    """假的 rapidocr 模組：記下建構參數與載入了哪些模型，不載入任何推論套件。"""
+
+    class ModelType:
+        MOBILE = "mobile"
+        SMALL = "small"
+
+    class OCRVersion:
+        PPOCRV5 = "v5"
+        PPOCRV6 = "v6"
+
+    def __init__(self) -> None:
+        self.instances: list[Any] = []
+        module = self
+
+        class _Decoder:
+            def __init__(self) -> None:
+                self.dict = {"甲": 1, "乙": 2}
+
+        class _Rec:
+            postprocess_op: Any = _Decoder()
+
+        class RapidOCR:
+            def __init__(self, params: dict[str, Any]) -> None:
+                self.params = params
+                self.loaded: list[str] = []
+                self.rec = _Rec()
+                module.instances.append(self)
+
+            def _load_det_model(self) -> None:
+                self.loaded.append("det")
+
+            def _load_rec_model(self) -> _Rec:
+                self.loaded.append("rec")
+                return self.rec
+
+        self.RapidOCR = RapidOCR
+
+
+@pytest.mark.parametrize("banned", ["", "甲"])
+def test_rapidocr_settings_go_through_native_params(monkeypatch: pytest.MonkeyPatch, banned: str) -> None:
+    """輸入形狀、批次與長邊上限走 RapidOCR 的 params；只有限定解碼需要先建辨識模型（沒有公開的解碼掛鉤）。"""
+    import sys
+
+    fake = _FakeRapidOcrModule()
+    monkeypatch.setitem(sys.modules, "rapidocr", fake)
+    engine = RapidOcrEngine(
+        RapidOcrConfig(threads=1, banned_chars=banned, max_side_len=3000, rec_min_width=256, rec_batch_num=4)
+    )
+    engine._load()
+    (inner,) = fake.instances
+    assert inner.params["Global.max_side_len"] == 3000
+    assert inner.params["Rec.rec_img_shape"] == [3, 48, 256]
+    assert inner.params["Rec.rec_batch_num"] == 4
+    assert "det" not in inner.loaded
+    if banned:
+        assert inner.loaded == ["rec"]
+        assert isinstance(inner.rec.postprocess_op, BanCharsDecoder)
+    else:
+        assert inner.loaded == []
