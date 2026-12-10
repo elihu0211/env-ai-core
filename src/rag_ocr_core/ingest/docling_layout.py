@@ -1,0 +1,153 @@
+"""以 Docling 取一段頁的版面與表格結構（閱讀順序、區塊框、表格格子框），掃描頁同時取回辨字結果。
+
+一次只 convert 一段頁（``page_range``），處理完就丟掉 Docling 文件物件：整份一次轉會讓記憶體隨頁數成長。
+
+版面模型用 Docling 預設，表格用 TableFormer ACCURATE。文字不取 ``item.text``：呼叫端用逐字序列組內文，這裡只交框
+（顯示座標 pt、左上原點）。唯一例外是表名（``caption_text``）：它沒有逐字框，只作為整表的標題句。表名區塊本身仍是一框。
+
+哪些頁辨字由呼叫端決定（``ocr_pages``）。沒傳引擎就用 `create_ocr_engine()`，不含禁字；要排除地區用字由呼叫端傳入引擎。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from rag_ocr_core.ingest.docling_ocr import OcrJob, ocr_job, ocr_options
+from rag_ocr_core.ingest.layout import DisplayBox, LayoutRegion, LayoutTable, LayoutTableCell, PageLayout
+from rag_ocr_core.ingest.ocr import OcrEngine, OcrPage, create_ocr_engine
+
+
+def _box(bbox: Any, page_height: float) -> DisplayBox:
+    b = bbox.to_top_left_origin(page_height=page_height)
+    return (float(b.l), float(b.t), float(b.r), float(b.b))
+
+
+def _under_table(item: Any, doc: Any, table_type: Any) -> bool:
+    """閱讀順序模型把配對好的表名、註腳掛成表格的子節點；`iterate_items` 先序走訪，它們排在表格之後。"""
+    parent = item.parent
+    while parent is not None:
+        node = parent.resolve(doc)
+        if isinstance(node, table_type):
+            return True
+        parent = node.parent
+    return False
+
+
+def build_converter(*, threads: int = 4) -> Any:
+    """Docling ``DocumentConverter``。版面與表格模型走 CPU；``threads`` 是該路徑的執行緒數，預設 4。"""
+    from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode, TableStructureOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    options = PdfPipelineOptions()
+    options.allow_external_plugins = True  # rag_ocr 由 entry point 註冊，不允許外部外掛就載不到
+    options.do_ocr = True
+    options.ocr_options = ocr_options()
+    options.do_table_structure = True
+    # 釘死 ACCURATE 與格子配對，不跟著 Docling 的預設走。
+    options.table_structure_options = TableStructureOptions(
+        mode=TableFormerMode.ACCURATE,
+        do_cell_matching=True,
+    )
+    options.generate_page_images = False
+    options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU, num_threads=threads)
+    return DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
+
+
+def _page_layouts(
+    doc: Any,
+    first: int,
+    last: int,
+    ocr_results: Mapping[int, tuple[OcrPage, tuple[float, float]]],
+    *,
+    table_type: Any,
+    header_type: Any,
+    furniture_layer: Any,
+    content_layers: set[Any],
+) -> list[PageLayout]:
+    per_page: dict[int, list[LayoutRegion | LayoutTable]] = {p: [] for p in range(first, last + 1)}
+    for item, _depth in doc.iterate_items(included_content_layers=content_layers):
+        prov = getattr(item, "prov", None)
+        if not prov:
+            continue
+        page_no = prov[0].page_no
+        height = doc.pages[page_no].size.height
+        if isinstance(item, table_type):
+            cells = tuple(
+                LayoutTableCell(
+                    row=c.start_row_offset_idx,
+                    col=c.start_col_offset_idx,
+                    row_span=c.row_span,
+                    col_span=c.col_span,
+                    column_header=bool(c.column_header),
+                    bbox=_box(c.bbox, height) if c.bbox is not None else None,
+                )
+                for c in item.data.table_cells
+            )
+            caption = " ".join(item.caption_text(doc).split())
+            per_page[page_no].append(
+                LayoutTable(page_no, _box(prov[0].bbox, height), item.data.num_rows, item.data.num_cols, cells, caption)
+            )
+            continue
+        in_table = _under_table(item, doc, table_type)
+        for p in prov:
+            per_page.setdefault(p.page_no, []).append(
+                LayoutRegion(
+                    page_no=p.page_no,
+                    label=item.label.value,
+                    furniture=item.content_layer == furniture_layer,
+                    bbox=_box(p.bbox, doc.pages[p.page_no].size.height),
+                    # SectionHeaderItem.level 才是標題層級；iterate_items 的第二個值是樹深
+                    level=max(item.level, 1) if isinstance(item, header_type) else 1,
+                    in_table=in_table,
+                )
+            )
+    pages = []
+    for page_no in range(first, last + 1):
+        size = doc.pages[page_no].size if page_no in doc.pages else None
+        ocr = ocr_results.get(page_no)
+        pages.append(
+            PageLayout(
+                page_no=page_no,
+                size=(float(size.width), float(size.height)) if size else (0.0, 0.0),
+                items=tuple(per_page.get(page_no, ())),
+                ocr=ocr[0] if ocr else None,
+                ocr_scale=ocr[1] if ocr else None,
+            )
+        )
+    return pages
+
+
+def parse_page_range(
+    converter: Any,
+    pdf_path: Path,
+    first: int,
+    last: int,
+    ocr_pages: frozenset[int],
+    *,
+    ocr_engine: OcrEngine | None = None,
+) -> list[PageLayout]:
+    """第 *first*～*last* 頁（1 起算、含兩端）的版面。Docling 回報失敗就拋錯，不回傳半套結果。"""
+    from docling.datamodel.base_models import InputFormat
+    from docling_core.types.doc.common.content_layer import ContentLayer
+    from docling_core.types.doc.items.table.table import TableItem
+    from docling_core.types.doc.items.text import SectionHeaderItem
+
+    engine = ocr_engine if ocr_engine is not None else create_ocr_engine()
+    # 與模型建構時拿到的是同一個 options 物件；掛在上面，OCR 那條執行緒才讀得到。
+    ocr_opts = converter.format_to_options[InputFormat.PDF].pipeline_options.ocr_options
+    with ocr_job(ocr_opts, OcrJob(ocr_pages=ocr_pages & frozenset(range(first, last + 1)), engine=engine)) as job:
+        result = converter.convert(pdf_path, page_range=(first, last), raises_on_error=True)
+    return _page_layouts(
+        result.document,
+        first,
+        last,
+        job.results,
+        table_type=TableItem,
+        header_type=SectionHeaderItem,
+        furniture_layer=ContentLayer.FURNITURE,
+        content_layers={ContentLayer.BODY, ContentLayer.FURNITURE},
+    )

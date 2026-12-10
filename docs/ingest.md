@@ -13,10 +13,26 @@
 | `read_cells` | 一格一格辨；格子置中墊到 736 px | `form` |
 | `render_pages` | PDF 逐頁渲染成 BGR 影像，供 `read_cells` | `form` |
 | `DocumentReader.read` | 整份 PDF 逐頁回 `PageReading` | `docling`，另裝完整的 `docling` |
+| `PageLayout` 與其框 | 一頁的閱讀順序、區塊框、表格格子框、辨字結果 | 無 |
+| `build_converter` | 一段頁用的 Docling converter：外部外掛、TableFormer ACCURATE、CPU | `docling` |
+| `parse_page_range` | 轉第 *first*～*last* 頁，只交框；沒傳引擎就用 `create_ocr_engine()` | `docling`，另裝完整的 `docling`；預設引擎的 `recognize` 另要 `ocr` |
 | `char_accuracy` | 字元正確率；答案逐行比對，不受讀序影響 | 無 |
 | `field_outcome` | 欄位值分成對、會攔下、未攔下 | 無 |
 
 `Cell.name` 的語意與值的清洗在呼叫端。`form` 直接 import `cv2`。
+
+## 一段頁的版面
+
+`layout` 只有框，不 import Docling。`parse_page_range` 一次轉一段頁，回 `PageLayout`；文字不取 `item.text`，呼叫端用逐字序列填內文。表名是例外，取 `caption_text`。沒傳引擎就用 `create_ocr_engine()`，不含禁字。
+
+```python
+from pathlib import Path
+
+from rag_ocr_core.ingest.docling_layout import build_converter, parse_page_range
+
+converter = build_converter()
+pages = parse_page_range(converter, Path("scan.pdf"), 1, 8, frozenset({3, 4}), ocr_engine=engine)
+```
 
 ## 整份 PDF
 

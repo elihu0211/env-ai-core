@@ -15,10 +15,10 @@
 | `pdf` | 其餘 `pdf` 模組 | `pypdfium2`、`pillow` |
 | `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime`、`onnx` |
 | `form` | `ingest.form` | `ocr`、`pdf`、`numpy`、`opencv-python-headless` |
-| `docling` | Docling 外掛類別、`ingest.document` | `ocr`、`pdf`、`docling-slim`（不含 `torch`）、`pydantic` |
+| `docling` | Docling 外掛類別、`ingest.document`、`ingest.docling_layout` | `ocr`、`pdf`、`docling-slim`（不含 `torch`）、`pydantic` |
 | `ingest` | `ocr`、`form`、`docling` | 上面三個 extra |
 
-版面與表格模型用的完整 `docling`，以及 `torch` 的 index，由呼叫端宣告。
+`parse_page_range` 與 `DocumentReader.read` 用的完整 `docling`，以及 `torch` 的 index，由呼叫端宣告。
 
 ```toml
 [project]
