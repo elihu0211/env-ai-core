@@ -1,51 +1,18 @@
 """知識庫儲存層契約：資料集、文件、切片與原檔的值型別、例外與 Port。
 
-只有契約，沒有實作：消費端自己實作 Port（Postgres、記憶體或別的），由 composition root 注入。本模組不碰 I/O、
-不依賴任何資料庫或物件儲存套件，也不依賴 `rag_ocr_core.pdf`——切片要帶 PDF 座標這類版面資訊時，由消費端以
-`KbChunk` 的子類別擴充，不進這裡。
+只有契約：實作（Postgres、記憶體或別的）由消費端提供。切片要帶版面座標之類的欄位時繼承 `KbChunk`。
 
-- 知識庫一律以邏輯名稱指定，名稱到儲存層識別碼的解析是實作的事。
-- 文件與切片 id 是穩定的 `doc_id`／`chunk_id`，既有對話的引用與來源預覽才不會斷。
-- 文件與它的全部切片在同一個交易內寫入（`upsert_document`）；讀者只會看到整份舊版或整份新版。
-- 分段寫入走 `stage_chunks` → `publish_staged`：暫存世代的切片 ``available`` 為 false，發佈前不會被檢索到。
+- 知識庫以邏輯名稱指定，名稱到儲存層識別碼的對應是實作的事。
+- `doc_id`／`chunk_id` 是穩定的，既有的引用與來源預覽才不會斷。
+- 讀者只會看到整份舊版或整份新版：一次寫完用 `upsert_document`；分段寫用 `stage_chunks` → `publish_staged`，
+  發佈前的切片 ``available`` 為 false。
 - 檢索不在本模組。
 """
-
-from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
-
-__all__ = [
-    "KbChunk",
-    "KbChunkAdminPort",
-    "KbChunkEncoderPort",
-    "KbChunkLevel",
-    "KbChunkRecord",
-    "KbDataset",
-    "KbDatasetNotFoundError",
-    "KbDatasetProgress",
-    "KbDatasetStats",
-    "KbDatasetStorePort",
-    "KbDocument",
-    "KbDocumentExistsError",
-    "KbDocumentNotFoundError",
-    "KbDocumentQuery",
-    "KbDocumentStatus",
-    "KbDocumentStorePort",
-    "KbEncodedText",
-    "KbSourceObject",
-    "KbSourceRangeError",
-    "KbSourceSizeMismatchError",
-    "KbSourceStorePort",
-    "KbSourceStream",
-    "KbStatsPort",
-    "KbStorePort",
-    "KbStoreUnavailableError",
-    "kb_source_key",
-]
 
 KbDocumentStatus = Literal["queued", "parsing", "deferred", "succeeded", "failed", "cancelled"]
 """文件解析狀態。"""
@@ -156,7 +123,7 @@ class KbChunk:
     sparse: Mapping[int, float] | None = None
     """sparse 詞彙權重（token id → 權重）。寫入時必填。"""
     modality: str = ""
-    """``visual``＝視覺轉寫；``text``＝文字層；空字串＝舊列，讀取端退回內容前綴。"""
+    """``visual``＝視覺轉寫；``text``＝文字層；空字串＝未標記。"""
     visual_kind: str = ""
     """``flowchart``／``chart``／``table``；不是視覺切片就空字串。"""
     image_sha: str = ""
@@ -335,7 +302,7 @@ class KbChunkAdminPort(Protocol):
         page: int,
         page_size: int,
         keywords: str | None,
-        level: str | None = None,
+        level: KbChunkLevel | None = None,
     ) -> tuple[list[KbChunkRecord], int]:
         """一頁切片與該文件（套用 ``keywords``／``level`` 後）的切片總數，依文件內順序。"""
         ...
@@ -346,14 +313,13 @@ class KbChunkAdminPort(Protocol):
         document_id: str,
         *,
         content: str,
-        important_keywords: list[str],
+        important_keywords: Sequence[str] = (),
         context_header: str = "",
         chunk_id: str | None = None,
     ) -> KbChunkRecord:
-        """實作應在交易外重算該片的 dense＋sparse。
+        """新增一片，實作在交易外算它的 dense＋sparse。
 
-        ``chunk_id`` 給定時沿用它（同一個 id 重複執行不會多出切片）：呼叫端需要指定切片 id 時用。
-        ``None`` 由實作產生。
+        *chunk_id* 給定時沿用（重複執行不會多出切片），None 由實作產生。
         """
         ...
 
@@ -363,15 +329,15 @@ class KbChunkAdminPort(Protocol):
         document_id: str,
         chunk_id: str,
         *,
-        content: str | None,
-        important_keywords: list[str] | None,
-        available: bool | None,
+        content: str | None = None,
+        important_keywords: Sequence[str] | None = None,
+        available: bool | None = None,
         context_header: str | None = None,
     ) -> None:
         """``None`` 的欄位維持原值；內文或脈絡標頭有變時重嵌。"""
         ...
 
-    async def delete_chunks(self, dataset_name: str, document_id: str, chunk_ids: list[str]) -> None: ...
+    async def delete_chunks(self, dataset_name: str, document_id: str, chunk_ids: Sequence[str]) -> None: ...
 
 
 class KbStatsPort(Protocol):

@@ -45,8 +45,10 @@ flowchart LR
         direction TB
         TextLayer["text_layer"]
         Glyphs["glyphs"]
-        Geometry["text_geometry"]
-        Lines["line_geometry"]
+        Box["box"]
+        GlyphText["glyph_text"]
+        Grouping["line_grouping"]
+        Runs["line_runs"]
         Raster["rasterize"]
         Furniture["page_furniture"]
     end

@@ -1,8 +1,6 @@
-"""RAG 融合階段：Reciprocal Rank Fusion（Cormack et al., 2009）。
+"""RAG 融合：Reciprocal Rank Fusion（Cormack et al., 2009），分數 Σ w／(k + rank)，名次從 1 起。
 
-各通道名次從 1 起，分數 Σ w／(k + rank)，k＝`RRF_K`。一個系統裡所有做 RRF 融合的地方
-（SQL 端寫死同一個 k、Python 端呼叫 `rrf_scores`）都該共用這一個 k，不要各自定義——
-融合參數不一致會讓「同一套檢索邏輯」在不同路徑給出不可比較的排序。
+一個系統裡所有融合的地方（含 SQL）共用同一個 `RRF_K`，不同路徑的排序才能互相比較。
 """
 
 from collections.abc import Hashable, Iterable, Mapping, Sequence
@@ -19,10 +17,10 @@ def rrf_scores[K: Hashable](
     k: int = RRF_K,
     initial: Mapping[K, float] | None = None,
 ) -> dict[K, float]:
-    """各通道名次融合成分數；回傳的 dict 依鍵首次出現的順序排列（未排序）。
+    """融合各通道的名次；回傳的 dict 依鍵首次出現的順序排列，未依分數排序。
 
-    `weights` 與 `rankings` 一一對應，省略時每路為 1。`initial` 是名次以外的加分（如點名釘選），
-    先放進分數再依通道順序累加，與 SQL 的加總順序一致。同一路重複出現的鍵每次都累加。
+    *weights* 與 *rankings* 一一對應，省略時每路為 1。*initial* 是名次以外的加分，先放進去再依通道順序累加
+    （浮點加總順序與 SQL 一致）。同一路重複出現的鍵每次都累加。
     """
     scores: dict[K, float] = dict(initial or {})
     channel_weights: Iterable[float] = repeat(1.0) if weights is None else weights

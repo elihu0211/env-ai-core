@@ -1,10 +1,6 @@
-"""RAG 精排階段：cross-encoder 精排的值型別、錯誤與分數排序過濾。
+"""RAG 精排：cross-encoder 精排的值型別、錯誤、分數排序與降級。
 
-`RerankResult` 故意不放進任何 Port 定義裡：`filter_by_rerank_score` 在型別標註上依賴它，
-若 `RerankResult` 定義在消費端自己的 Port 模組，這裡就得反向 import 那個模組。
-
-各呼叫端的降級策略不必統一——有些精排不可用時沿用原排序（fail-open，經 `rerank_fail_open`），
-有些攔更寬的例外並自行記錄降級原因；這些策略留給呼叫端決定，本模組只提供機制。
+本模組只提供機制。精排不可用時要不要沿用原排序（`rerank_fail_open`）、還要攔哪些例外，由呼叫端決定。
 """
 
 import asyncio
@@ -15,10 +11,10 @@ DEFAULT_RERANK_TIMEOUT_S = 20.0
 
 
 class RerankUnavailableError(RuntimeError):
-    """Raised when the rerank service is unreachable, timed out, or returns an error.
+    """精排服務連不上、逾時或回錯誤。
 
-    `retryable` 只在「換一個時間點同一個請求就可能成功」時為真：推論閘門等不到 slot 的 503（背壓），
-    以及連線被拒或重置這類暫時的傳輸錯誤。逾時不算——已經等滿 timeout，再來一次只會讓使用者多等一個 timeout。
+    *retryable* 只在「晚一點同一個請求就可能成功」時為真：背壓的 503、連線被拒或重置。逾時不算，
+    重試只會讓使用者再等一個 timeout。
     """
 
     def __init__(self, message: str, *, retryable: bool = False) -> None:
@@ -26,14 +22,9 @@ class RerankUnavailableError(RuntimeError):
         self.retryable = retryable
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class RerankResult:
-    """One reranked candidate: its position in the input list plus the relevance score.
-
-    `index` refers to the position of the candidate in the `documents` list passed to
-    `rerank()`, so callers can map the reranked order back onto their own objects
-    (e.g. a document chunk) without the Port needing to know those types.
-    """
+    """一個候選的精排分數；*index* 是它在送出的文件清單裡的位置，呼叫端據此對回自己的物件。"""
 
     index: int
     score: float
@@ -46,12 +37,9 @@ def filter_by_rerank_score[T](
     tau: float,
     tiebreak_key: Callable[[T], str],
 ) -> list[tuple[T, float]]:
-    """依 rerank 分數排序、濾掉 score < tau 的候選，回傳依分數遞減排列的 (item, score)。
+    """依精排分數遞減回傳（候選, 分數），濾掉低於 *tau* 的。
 
-    同分時 rerank server 回傳序不保證穩定，補 ``tiebreak_key`` 次級鍵定序（同題每次
-    結果一致）。純函式；呼叫端傳入自己的 item 重建邏輯（dataclass replace / dict
-    spread / 直接使用原物件），此函式不需要知道 T 的實際型別。新的精排呼叫端要排序或過濾
-    分數時用這一份，勿各自手刻。
+    同分以 *tiebreak_key* 定序，因為精排服務的回傳順序不保證穩定。
     """
     ranked_sorted = sorted(ranked, key=lambda r: (-r.score, tiebreak_key(items[r.index])))
     return [(items[r.index], r.score) for r in ranked_sorted if r.score >= tau]
@@ -65,12 +53,9 @@ async def rerank_fail_open(
     timeout_s: float,
     on_unavailable: Callable[[BaseException], object],
 ) -> list[RerankResult] | None:
-    """精排；服務不可用（`RerankUnavailableError`）或超過 `timeout_s` 時回 None，交給呼叫端沿用原排序。
+    """呼叫 *rerank*；服務不可用或超過 *timeout_s* 時回 None，由呼叫端沿用原排序。
 
-    `rerank` 是消費端 RerankPort 的 `rerank` 方法（傳函式不傳 port：本模組被消費端的 port 定義引用，
-    反向 import 會成環）。
-
-    `on_unavailable` 收到該例外（呼叫端記自己的日誌事件）。其他例外照常往上拋：那是程式錯誤，不是服務不可用。
+    該例外交給 *on_unavailable*（記日誌）。其他例外照常往上拋：那是程式錯誤，不是服務不可用。
     """
     try:
         return await asyncio.wait_for(rerank(query, list(documents)), timeout=timeout_s)

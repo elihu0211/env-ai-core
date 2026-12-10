@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from rag_ocr_core.ingest.form import AlignmentError, Cell, cell_engine, read_cell, read_cells
+from rag_ocr_core.ingest.form import AlignmentError, Cell, _read_cell, cell_engine, read_cells
 from rag_ocr_core.ingest.ocr import OcrPage, RapidOcrEngine
 
 AREA = Cell("area", 1, (100, 600, 340, 660))
@@ -71,7 +71,7 @@ def test_skewed_page_is_cropped_at_the_assigned_cell() -> None:
 def test_cell_larger_than_the_canvas_keeps_a_margin() -> None:
     engine = Engine()
 
-    read_cell(engine, np.zeros((800, 900, 3), np.uint8))
+    _read_cell(engine, np.zeros((800, 900, 3), np.uint8))
 
     assert engine.images[0].shape[:2] == (832, 932)
 
@@ -79,7 +79,7 @@ def test_cell_larger_than_the_canvas_keeps_a_margin() -> None:
 def test_lines_in_one_cell_follow_reading_order_and_keep_the_lowest_score() -> None:
     engine = Engine(("右", 0.9, 60, 2), ("下一行", 0.7, 0, 40), ("左", 0.99, 0, 0))
 
-    assert read_cell(engine, blank_page(1)[:60, :200]) == ("左 右 下一行", 0.7)
+    assert _read_cell(engine, blank_page(1)[:60, :200]) == ("左 右 下一行", 0.7)
 
 
 def test_empty_cell_has_no_text_but_keeps_its_place() -> None:
@@ -119,7 +119,7 @@ def test_page_count_must_match() -> None:
 def test_cell_outside_the_blank_form_is_rejected(page: int, box: tuple[int, int, int, int]) -> None:
     blank = blank_page(1)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="超出空白表"):
         read_cells([blank], [blank], [Cell("area", page, box)], engine=Engine())
 
 

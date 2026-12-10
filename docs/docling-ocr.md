@@ -2,7 +2,7 @@
 
 呼叫端把本套件的辨字引擎接到 Docling。引擎契約見 [辨字](ingest.md)，哪些頁要辨見 [PDF](pdf.md)。extra 見 [依賴](packaging.md)。
 
-entry point 群組 `docling`，名稱 `rag_ocr`，目標 `rag_ocr_core.ingest.docling_ocr`。Docling 只在 `allow_external_plugins=True` 時載入它。外掛類別在 `plugin_classes()` 第一次被呼叫時才定義，沒裝 Docling 也能 import 這個模組。
+entry point 群組 `docling`，名稱 `rag_ocr`，目標 `rag_ocr_core.ingest.docling_ocr`。Docling 只在 `allow_external_plugins=True` 時載入它。外掛類別在第一次取用（`ocr_options` 或 entry point）時才定義，沒裝 Docling 也能 import 這個模組。
 
 ```mermaid
 ---
@@ -20,7 +20,7 @@ sequenceDiagram
     App->>Docling: ocr_options()
     App->>Plugin: ocr_job(options, OcrJob)
     loop 每一頁
-        alt ocr_wanted
+        alt 要辨字的頁
             Plugin->>Engine: recognize
             Engine-->>Plugin: OcrPage
             Plugin-->>Docling: 清掉該頁 PDF 文字格後的 TextCell

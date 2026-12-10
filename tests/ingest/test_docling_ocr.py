@@ -10,7 +10,7 @@ from docling.datamodel.pipeline_options import OcrMode
 from docling.models.factories import get_ocr_factory
 from PIL import Image
 
-from rag_ocr_core.ingest.docling_ocr import OCR_KIND, OcrJob, ocr_job, ocr_options, ocr_wanted
+from rag_ocr_core.ingest.docling_ocr import OCR_KIND, OcrJob, _wants_ocr, ocr_job, ocr_options
 from rag_ocr_core.ingest.ocr import OcrPage
 
 QUAD = ((30.0, 60.0), (150.0, 60.0), (150.0, 90.0), (30.0, 90.0))
@@ -118,11 +118,10 @@ def test_without_a_job_pages_pass_through() -> None:
     assert (received, page.parsed_page.textline_cells) == ([], ["pdf"])
 
 
-def test_ocr_wanted_uses_one_based_page_numbers() -> None:
+def test_wanted_pages_are_one_based() -> None:
     job = OcrJob(engine=Engine(), ocr_pages=frozenset({1, 3}))
 
-    assert [ocr_wanted(job, n) for n in (1, 2, 3)] == [True, False, True]
-    assert not ocr_wanted(None, 1)
+    assert [_wants_ocr(job, n) for n in (1, 2, 3)] == [True, False, True]
 
 
 def test_ocr_job_rejects_nesting_and_clears_the_slot() -> None:

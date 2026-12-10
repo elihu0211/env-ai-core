@@ -7,11 +7,16 @@ import pypdfium2.raw as pdfium_c
 import pytest
 from _pdf_fixtures import lines_pdf
 
-from rag_ocr_core.pdf.glyphs import PageFrame, glyphs_in_region, ocr_glyphs, text_layer_glyphs
-from rag_ocr_core.pdf.text_geometry import Glyph, GlyphText
+from rag_ocr_core.pdf.box import Box
+from rag_ocr_core.pdf.glyph_text import Glyph, GlyphText
+from rag_ocr_core.pdf.glyphs import PageFrame, ocr_glyphs, partition_glyphs, text_layer_glyphs
 
 _LINES = [(100, 700, "Hello World"), (100, 670, "Second line")]
 _CROP = (50, 100, 550, 760)
+
+
+def _in_region(text: GlyphText, page_no: int, region: Box) -> GlyphText:
+    return partition_glyphs(text, page_no, [region])[0]
 
 
 def _page(**kwargs: object) -> pdfium.PdfPage:
@@ -88,15 +93,15 @@ def test_multi_char_ocr_word_shares_its_box() -> None:
     assert glyphs.glyphs[0] == glyphs.glyphs[1]
 
 
-def test_glyphs_in_region_keeps_inner_whitespace_only() -> None:
+def test_partition_keeps_inner_whitespace_only() -> None:
     page = _page()
     glyphs = text_layer_glyphs(page, 1)
     whole = (95, 660, 300, 720)
-    assert glyphs_in_region(glyphs, 1, whole).text == "Hello World\r\nSecond line"
+    assert _in_region(glyphs, 1, whole).text == "Hello World\r\nSecond line"
     # 框外的空白（「Hello」與「World」之間）不混進來；框內的空白保留。
-    assert glyphs_in_region(glyphs, 1, (150, 695, 300, 720)).text == "World"
-    assert glyphs_in_region(glyphs, 1, (95, 660, 300, 690)).text == "Second line"
-    assert glyphs_in_region(glyphs, 2, whole).text == ""
+    assert _in_region(glyphs, 1, (150, 695, 300, 720)).text == "World"
+    assert _in_region(glyphs, 1, (95, 660, 300, 690)).text == "Second line"
+    assert _in_region(glyphs, 2, whole).text == ""
 
 
 def test_supplementary_plane_char_is_one_glyph_not_two_surrogates() -> None:
@@ -129,8 +134,6 @@ def test_supplementary_plane_char_is_one_glyph_not_two_surrogates() -> None:
 
 def test_partition_gives_each_glyph_to_one_region_the_smallest_containing_it() -> None:
     """Docling 的格子框互相重疊：同一個字不能進兩格，歸給包含它中心的最小那一格。"""
-    from rag_ocr_core.pdf.glyphs import partition_glyphs
-
     glyphs = text_layer_glyphs(_page(), 1)
     whole_line = (95, 695, 300, 720)
     world = (150, 695, 300, 720)
@@ -140,8 +143,6 @@ def test_partition_gives_each_glyph_to_one_region_the_smallest_containing_it() -
 
 
 def test_partition_keeps_whitespace_only_between_glyphs_of_the_same_region() -> None:
-    from rag_ocr_core.pdf.glyphs import partition_glyphs
-
     def glyph(x: float, page: int = 1) -> Glyph:
         return Glyph(page, (x, 0, x + 5, 10), (x, 0, x + 5, 10))
 

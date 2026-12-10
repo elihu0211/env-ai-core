@@ -1,7 +1,6 @@
 """跨頁重複的頁首頁尾：頁緣上與正文隔開、整份文件好幾頁都出現的行。
 
-Docling 的版面模型會把頁首頁尾標成 furniture 層、不進切片；它漏標的那些（常見於 Word 轉出的 PDF 與頁碼）
-仍會進切片文字，檢索與引用反白都被它污染。這一層用證據補上，不靠寫死的頁面位置：
+版面模型漏標的頁首頁尾與頁碼會進切片文字，污染檢索與引用反白。這一層用重複的證據補上，不靠寫死的頁面位置：
 
 - 頁首頁尾是緊貼頁緣、與正文隔開的幾行。從頁緣向內，把行依間距分成一塊一塊（兩行之間空了至少一個行高就另起一塊），
   只有整塊都落在頁緣帶內的才是候選；連著正文走下去的行（表格列、貼著頁緣的表單欄位）整塊不算。
@@ -19,12 +18,11 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from rag_ocr_core.pdf.box import Box, contains_center, union
+from rag_ocr_core.pdf.glyph_text import GlyphText
 from rag_ocr_core.pdf.glyphs import PageFrame
-from rag_ocr_core.pdf.text_geometry import Box, GlyphText
 
-__all__ = ["MARGIN_BAND", "MIN_PAGES", "RepeatedFurniture", "detect_repeated_furniture"]
-
-#: 顯示座標頁高上下各這一段是頁緣帶。取 8%：A4 的頁首標題約在 93%、第一行正文約在 89%，帶外的字不會被誤算。
+#: 顯示座標頁高上下各這一段是頁緣帶。頁首標題落在帶內，第一行正文通常在帶外。
 MARGIN_BAND = 0.08
 #: 同一行至少出現在這麼多頁的頁緣候選塊，才算頁首頁尾。更少的重複（兩頁相同的標題）留作內容。
 MIN_PAGES = 3
@@ -41,11 +39,6 @@ def _signature(line: str) -> str:
     if _ROMAN_ONLY.fullmatch(squeezed):
         return "#"
     return _DIGITS.sub("#", squeezed)
-
-
-def _center_in(box: Box, region: Box) -> bool:
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return region[0] <= cx <= region[2] and region[1] <= cy <= region[3]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,15 +64,9 @@ def _lines(glyphs: GlyphText, page_no: int, frame: PageFrame) -> list[_Line]:
         signature = _signature(glyphs.text[start:index])
         if framed and signature:
             displayed = [frame.to_display_box(g.box) for g in framed]
-            box = (
-                min(g.box[0] for g in framed),
-                min(g.box[1] for g in framed),
-                max(g.box[2] for g in framed),
-                max(g.box[3] for g in framed),
-            )
-            lines.append(
-                _Line(start, index, signature, box, min(d[1] for d in displayed), max(d[3] for d in displayed))
-            )
+            box = union([g.box for g in framed])
+            top, bottom = min(d[1] for d in displayed), max(d[3] for d in displayed)
+            lines.append(_Line(start, index, signature, box, top, bottom))
         start = index + 1
     return lines
 
@@ -125,21 +112,15 @@ class RepeatedFurniture:
             line
             for block in _margin_blocks(glyphs, page_no, frame)
             for line in block
-            if line.signature in self.signatures and not any(_center_in(line.box, region) for region in keep_out)
+            if line.signature in self.signatures and not any(contains_center(region, line.box) for region in keep_out)
         ]
         if not dropped:
             return glyphs
-        gone = [False] * len(glyphs.text)
+        gone: set[int] = set()
         for line in dropped:
-            end = line.end
-            if glyphs.text[end : end + 2] == "\r\n":
-                end += 2
-            elif glyphs.text[end : end + 1] and glyphs.text[end] in _NEWLINES:
-                end += 1
-            for index in range(line.start, end):
-                gone[index] = True
-        kept = [index for index, drop in enumerate(gone) if not drop]
-        return GlyphText("".join(glyphs.text[i] for i in kept), tuple(glyphs.glyphs[i] for i in kept))
+            newline = 2 if glyphs.text.startswith("\r\n", line.end) else 1
+            gone.update(range(line.start, line.end + newline))
+        return glyphs.select([index for index in range(len(glyphs)) if index not in gone])
 
 
 def detect_repeated_furniture(pages: Iterable[tuple[int, GlyphText, PageFrame]]) -> RepeatedFurniture:

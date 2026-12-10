@@ -19,21 +19,20 @@ flowchart TB
     Overloaded -->|"否"| Layer["text_layer_glyphs"]
     Raster --> Engine["OcrEngine.recognize"]
     Engine --> OcrGlyphs["ocr_glyphs"]
-    Layer --> Region["glyphs_in_region"]
+    Layer --> Region["partition_glyphs"]
     OcrGlyphs --> Region
     Region --> Runs["line_runs"]
 ```
 
 | 函式 | 行為 | extra |
 |---|---|---|
-| `pdf_has_no_text_layer` | 整份抽不出可用文字 | `pdf` |
-| `page_has_usable_text` | 該頁文字層可直接取字；亂碼文字層算不可用 | `pdf` |
-| `page_is_pure_text` | 該頁沒有要改走辨字的影像 | `pdf` |
+| `page_has_usable_text` | 該頁文字層可直接取字；沒有字、亂碼、大圖配零星字、向量路徑字、超量文字層都算不可用 | `pdf` |
 | `text_layer_overloaded` | 內容流塞了整份文件的文字，看得見的字只占其中一部分 | `pdf` |
 | `rasterize_pages` | 指定頁換成同尺寸灰階 JPEG 點陣頁，其餘頁原樣寫出 | `pdf` |
 | `text_layer_glyphs` | pdfium 逐字 unicode 與緊框，使用者空間，不受 crop box 與 `/Rotate` 影響 | `pdf` |
 | `ocr_glyphs` | RapidOCR 單字框由像素換回使用者空間 | `pdf` |
-| `glyphs_in_region`、`partition_glyphs` | 依框取字或把字分進多個框 | `pdf` |
-| `line_rects`、`line_groups`、`separable_glyphs` | 字框併行；純 Python | 無 |
+| `partition_glyphs` | 把一頁的字分進多個框，每個字至多歸一個 | `pdf` |
+| `GlyphText`、`Glyph` | 帶逐字座標的文字（`glyph_text`） | 無 |
+| `line_groups`、`separable_glyphs` | 字框併行（`line_grouping`） | 無 |
 | `line_runs`、`region_run`、`sentence_rects` | `GlyphText` 到 `LineRun`，再切句子矩形 | 無 |
 | `detect_repeated_furniture` | 多頁頁緣帶裡重複的頁首頁尾 | `pdf` |

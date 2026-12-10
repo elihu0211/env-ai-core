@@ -9,9 +9,9 @@ from collections.abc import Sequence
 import pypdfium2 as pdfium
 from _pdf_fixtures import lines_pdf
 
+from rag_ocr_core.pdf.glyph_text import Glyph, GlyphText
 from rag_ocr_core.pdf.glyphs import PageFrame, text_layer_glyphs
 from rag_ocr_core.pdf.page_furniture import MIN_PAGES, RepeatedFurniture, detect_repeated_furniture
-from rag_ocr_core.pdf.text_geometry import Glyph, GlyphText
 
 PORTRAIT = PageFrame((0.0, 0.0, 600.0, 800.0), 0)
 HEADER = "年度工作報告"

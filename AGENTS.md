@@ -18,6 +18,12 @@
 
 `rag/` 的篩選、排序、去重函式只接受分數與文字重疊率（及其推導值）作訊號。id 白名單或黑名單、同義詞表、LLM 判定結果這類比對身分的排除，是依賴端在呼叫前後做的策略：它綁著特定資料集，放進這裡會隨 tag 傳給所有依賴端。
 
+## 程式慣例
+
+- CI 跑 `ruff check`、`ruff format --check`、`mypy`（strict，只查 `src/`）、`pytest`。
+- 私有名稱以底線開頭，不寫 `__all__`。
+- 註解寫理由與取值量級，不複述程式。
+
 ## 版本與發布
 
 semver tag（`vX.Y.Z`）；不上 PyPI／GitHub Packages，除非出現需要 `pip install` 的外部消費者。

@@ -1,7 +1,14 @@
 from dataclasses import dataclass
 
 from rag_ocr_core.common.table_chunk_format import is_table_chunk, table_title
-from rag_ocr_core.rag.selection import FlattenedTableTwins, dedupe_by_text_overlap, is_table_of_contents_chunk
+from rag_ocr_core.rag.rerank import RerankResult
+from rag_ocr_core.rag.selection import (
+    ChunkAccess,
+    converge,
+    dedupe_by_text_overlap,
+    fold_flattened_tables,
+    is_table_of_contents_chunk,
+)
 
 # ── dedupe_by_text_overlap ──
 
@@ -77,7 +84,7 @@ def test_empty_text_is_never_deduped_against_anything():
     assert result == ["", "有內容的段落"]
 
 
-# ── FlattenedTableTwins ──
+# ── fold_flattened_tables ──
 
 _ROWS = ["項目 數值 單位", "粒狀污染物排放量 12.5 公噸", "硫氧化物排放量 3.2 公噸", "氮氧化物排放量 8.9 公噸"]
 
@@ -93,49 +100,75 @@ def _table(cid: str, doc: str, rows: list[str] = _ROWS) -> _C:
     return _C(cid, doc, "；".join([table_title("排放量統計表", 3), *rows]))
 
 
-def _twins(candidates: list[_C], threshold: float = 0.65) -> FlattenedTableTwins[_C]:
-    return FlattenedTableTwins(
-        candidates,
-        text=lambda c: c.text,
-        doc_key=lambda c: c.doc,
-        is_table=lambda c: is_table_chunk(c.text),
-        overlap_threshold=threshold,
-    )
+_ACCESS = ChunkAccess[_C](
+    chunk_id=lambda c: c.cid,
+    doc_key=lambda c: c.doc,
+    text=lambda c: c.text,
+    is_table=lambda c: is_table_chunk(c.text),
+)
 
 
-def test_flattened_text_of_same_doc_table_is_its_twin():
+def _fold(candidates: list[_C], threshold: float = 0.65) -> list[str]:
+    scored = [(c, float(len(candidates) - rank)) for rank, c in enumerate(candidates)]
+    return [c.cid for c, _ in fold_flattened_tables(scored, access=_ACCESS, overlap_threshold=threshold)]
+
+
+def test_flattened_text_takes_its_tables_place_and_score():
     table = _table("t", "d1")
     flat = _C("f", "d1", " ".join(_ROWS))
-    assert _twins([flat, table]).twin_of(flat) == table
+    other = _C("o", "d1", "一般段落")
+    scored = [(flat, 0.9), (other, 0.5), (table, 0.1)]
+    folded = fold_flattened_tables(scored, access=_ACCESS, overlap_threshold=0.65)
+    assert folded == [(table, 0.9), (other, 0.5)]
 
 
-def test_table_itself_and_other_documents_have_no_twin():
-    table = _table("t", "d1")
-    other_doc_flat = _C("f", "d2", " ".join(_ROWS))
-    twins = _twins([table, other_doc_flat])
-    assert twins.twin_of(table) is None
-    assert twins.twin_of(other_doc_flat) is None
+def test_tables_of_other_documents_are_not_substituted():
+    assert _fold([_C("f", "d2", " ".join(_ROWS)), _table("t", "d1")]) == ["f", "t"]
 
 
 def test_text_with_extra_paragraphs_falls_below_threshold():
-    table = _table("t", "d1")
     mixed = _C(
         "m", "d1", " ".join(_ROWS[:1]) + "本廠於年度內完成防制設備汰換並依規定申報，另檢附相關佐證資料備查。" * 3
     )
-    assert _twins([table, mixed]).twin_of(mixed) is None
+    assert _fold([mixed, _table("t", "d1")]) == ["m", "t"]
 
 
 def test_highest_overlap_table_wins_and_ties_keep_first():
     near = _table("near", "d1")
     far = _table("far", "d1", rows=[*_ROWS[:2], "戴奧辛排放量 0.1 奈克"])
     flat = _C("f", "d1", " ".join(_ROWS))
-    assert _twins([far, near, flat]).twin_of(flat) == near
-    first, second = _table("a", "d1"), _table("b", "d1")
-    assert _twins([first, second, flat]).twin_of(flat) == first
+    assert _fold([flat, far, near]) == ["near", "far"]
+    assert _fold([flat, _table("a", "d1"), _table("b", "d1")]) == ["a", "b"]
 
 
-def test_no_tables_is_falsy():
-    assert not _twins([_C("f", "d1", "一般段落")])
+# ── converge ──
+
+
+def _converge(candidates: list[_C], ranked: list[RerankResult] | None, **overrides: float):
+    settings = {"hybrid_min_score": 0.5, "rerank_min_score": 0.5, "overlap_threshold": 0.85, **overrides}
+    return converge(candidates, ranked, access=_ACCESS, hybrid_score=lambda c: 1.0, top_k=2, **settings)
+
+
+def test_converge_orders_by_rerank_score_then_dedupes_and_truncates():
+    a, b, c = _C("a", "d", "甲" * 20), _C("b", "d", "甲" * 20), _C("c", "d", "乙丙丁戊己庚辛壬癸子丑寅")
+    low = _C("low", "d", "分數不到門檻")
+    ranked = [RerankResult(0, 0.8), RerankResult(1, 0.9), RerankResult(2, 0.7), RerankResult(3, 0.1)]
+    result = _converge([a, b, c, low], ranked)
+    assert [x.cid for x, _ in result.kept] == ["b", "c"]
+    assert (result.reranked, result.scored, result.folded, result.above_threshold, result.deduped) == (
+        True,
+        4,
+        4,
+        3,
+        2,
+    )
+
+
+def test_converge_without_rerank_keeps_input_order_and_skips_dedupe():
+    a, b = _C("a", "d", "甲" * 20), _C("b", "d", "甲" * 20)
+    result = _converge([a, b], None)
+    assert [x.cid for x, _ in result.kept] == ["a", "b"]
+    assert not result.reranked
 
 
 # ── is_table_of_contents_chunk ──

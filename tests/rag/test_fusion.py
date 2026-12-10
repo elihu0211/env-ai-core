@@ -24,7 +24,7 @@ def test_keys_keep_first_seen_order() -> None:
 
 
 def test_weights_must_match_channels() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="zip"):
         rrf_scores([["a"], ["b"]], weights=[1.0])
 
 
