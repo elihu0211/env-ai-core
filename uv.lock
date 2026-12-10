@@ -1151,7 +1151,7 @@ wheels = [
 
 [[package]]
 name = "rag-ocr-core"
-version = "0.15.0"
+version = "0.16.0"
 source = { editable = "." }
 
 [package.optional-dependencies]
@@ -1159,7 +1159,9 @@ docling = [
     { name = "docling-slim" },
     { name = "onnx" },
     { name = "onnxruntime" },
+    { name = "pillow" },
     { name = "pydantic" },
+    { name = "pypdfium2" },
     { name = "rapidocr" },
 ]
 form = [
@@ -1167,6 +1169,8 @@ form = [
     { name = "onnx" },
     { name = "onnxruntime" },
     { name = "opencv-python-headless" },
+    { name = "pillow" },
+    { name = "pypdfium2" },
     { name = "rapidocr" },
 ]
 ingest = [
@@ -1175,7 +1179,9 @@ ingest = [
     { name = "onnx" },
     { name = "onnxruntime" },
     { name = "opencv-python-headless" },
+    { name = "pillow" },
     { name = "pydantic" },
+    { name = "pypdfium2" },
     { name = "rapidocr" },
 ]
 ocr = [
@@ -1207,8 +1213,8 @@ requires-dist = [
     { name = "pydantic", marker = "extra == 'docling'", specifier = ">=2" },
     { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=5.12.1" },
     { name = "rag-ocr-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
-    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'docling'" },
-    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'form'" },
+    { name = "rag-ocr-core", extras = ["ocr", "pdf"], marker = "extra == 'docling'" },
+    { name = "rag-ocr-core", extras = ["ocr", "pdf"], marker = "extra == 'form'" },
     { name = "rapidocr", marker = "extra == 'ocr'", specifier = ">=3.10.0,<4" },
 ]
 provides-extras = ["pdf", "ocr", "form", "docling", "ingest"]

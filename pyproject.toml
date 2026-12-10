@@ -1,6 +1,6 @@
 [project]
 name = "rag-ocr-core"
-version = "0.15.0"
+version = "0.16.0"
 description = "檢索融合與收斂、PDF 文字幾何、整頁辨字、Docling OCR 外掛。"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -26,14 +26,14 @@ ocr = [
 ]
 # rag_ocr_core.ingest.form：rapidocr 本身就依賴 opencv-python-headless；這裡明列是因為 form 直接 import cv2。
 form = [
-    "rag-ocr-core[ocr]",
+    "rag-ocr-core[ocr,pdf]",
     "numpy>=2",
     "opencv-python-headless>=4.5.1.48",
 ]
 # rag_ocr_core.ingest.docling_ocr：只要外掛介面，用 docling-slim（不帶 torch）。
 # 版面與表格模型由消費端裝完整的 docling，torch 的來源 index 也由消費端指定。
 docling = [
-    "rag-ocr-core[ocr]",
+    "rag-ocr-core[ocr,pdf]",
     "docling-slim>=2.144,<3",
     "pydantic>=2",
 ]
