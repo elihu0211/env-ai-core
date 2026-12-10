@@ -1,13 +1,15 @@
 [project]
 name = "rag-ocr-core"
-version = "0.16.1"
+version = "0.17.0"
 description = "檢索融合與收斂、PDF 文字幾何、整頁辨字、Docling OCR 外掛。"
 readme = "README.md"
 requires-python = ">=3.14"
 authors = [
     { name = "Eli Hu", email = "elihu.develop@gmail.com" }
 ]
-dependencies = []
+dependencies = [
+    "markdown-it-py>=4.2.0",  # common.markdown_headings 的 CommonMark 區塊解析
+]
 
 [project.optional-dependencies]
 # rag_ocr_core.pdf：text_layer／glyphs／rasterize 用 pypdfium2＋pillow（下限沿用消費端已核對過的版本）。
