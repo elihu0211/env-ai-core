@@ -76,3 +76,29 @@ flowchart LR
 | `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store` | `common` | 無 |
 | `rag_ocr_core.pdf` | `box`、`glyph_text`、`line_grouping`、`line_runs`、`text_layer`、`glyphs`、`rasterize`、`page_furniture` | `common` | `pdf` extra；前四個模組除外 |
 | `rag_ocr_core.ingest` | `ocr`、`document`、`form`、`docling_ocr`、`accuracy` | `common`、`pdf` | 見 [依賴](packaging.md) |
+
+## 呼叫端保留
+
+完成態仍留在呼叫端。公開庫不收單一專案的領域知識、地區用字，也不放碰 I/O 的實作。
+
+| 留在呼叫端 | 理由 |
+|---|---|
+| 地區用字、禁字表 | 綁一個地區的用字政策，不是辨字引擎 |
+| 嵌入與精排的 HTTP 客戶端 | `KbChunkEncoderPort` 只是契約；客戶端是 I/O |
+| 資料庫、召回 SQL、檢查點、worker 行程 | 綁呼叫端的儲存與部署 |
+| 視覺模型轉寫、預算、題型過濾、門檻、題庫 | 產品策略與客戶資料 |
+| 逐行座標的持久化 | `rag` 不 import `pdf`；欄位形狀由呼叫端的資料庫決定 |
+| 標題層級規則 | 切塊器收呼叫端傳入的判斷函式。公文編號這類規則不進本套件 |
+
+`DocumentReader` 逐頁讀出，並標出要覆核的低信心行與沒有字的區塊。它不切塊。
+
+## 尚未搬入
+
+下列是通用演算法，現在仍在呼叫端。搬入時一檔一輪：本庫先發 tag，呼叫端直接改 import，不留轉發殼。搬完從本節刪掉該列，並更新該套件在 `docs/` 的進入點表。
+
+| 搬入 | 落點 | 呼叫端仍提供 |
+|---|---|---|
+| Markdown 標題的認定、抽取與剝除 | `common` | —。`common` 加上 `markdown-it-py`，日誌用標準庫 `logging` |
+| 版面框，以及一次轉一段頁、只交框的 Docling 呼叫 | `ingest` | 完整的 `docling` 與 `torch` |
+| 串流切塊：逐字歸框、平切、整表、跨頁表、切下時記下 `line_runs` | `ingest` | 標題判斷函式、視覺轉寫 |
+| Office 表格裡已共用 `table_chunk_format` 的分段 | `ingest` | 問答檔的組裝 |
