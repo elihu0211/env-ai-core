@@ -1,5 +1,6 @@
 """辨字結果對人工答案的評分。純函式，不需任何 extra。"""
 
+import heapq
 import re
 import unicodedata
 from enum import StrEnum
@@ -47,32 +48,41 @@ def _closest_span(line: str, text: str) -> tuple[int, int, int]:
     return row[end][0], row[end][1], end
 
 
+def _locate(line: str, text: str) -> tuple[int, int, int]:
+    """同 `_closest_span`；整行原樣出現時不必跑 DP。"""
+    start = text.find(line)
+    return (0, start, start + len(line)) if start >= 0 else _closest_span(line, text)
+
+
 def char_accuracy(truth: str, ocr: str) -> float:
     """字元正確率 = 1 −（錯字＋漏字＋多讀的字）÷ 答案字數。
 
     答案逐行到辨字全文中找，所以表格與多欄的讀序不影響結果；每段辨字結果只能對給一行。答案沒有可計分的字時拋
     ``ValueError``。
     """
-    lines = [_LEADERS.sub("", normalize(line)) for line in truth.splitlines()]
-    lines = sorted(filter(None, lines), key=len, reverse=True)
+    lines = list(filter(None, (_LEADERS.sub("", normalize(line)) for line in truth.splitlines())))
     if not lines:
         raise ValueError("truth has no scorable characters")
 
     rest = _LEADERS.sub("", normalize(ocr))
-    inexact = []
-    for line in lines:  # 先對走完全相同的行，免得被相近的行佔用
-        start = rest.find(line)
-        if start < 0:
-            inexact.append(line)
-        else:
-            rest = rest[:start] + _USED + rest[start + len(line) :]
+    # 對得上的字最多的行先對，同分取錯字少的：短行先對會從相近的長行中間挖走字，一個錯字算成好幾個。
+    pending: list[tuple[int, int, str, int, str]] = []  # (−對得上的字數, 錯字數, 行, 段起點, 段文字)
 
+    def queue(line: str) -> None:
+        cost, start, end = _locate(line, rest)
+        heapq.heappush(pending, (cost - len(line), cost, line, start, rest[start:end]))
+
+    for line in lines:
+        queue(line)
     errors = 0
-    for line in inexact:
-        cost, start, end = _closest_span(line, rest)
+    while pending:
+        _, cost, line, start, span = heapq.heappop(pending)
+        end = start + len(span)
+        if rest[start:end] != span:  # 被別的行用掉了，重找。錯字數只會變多，排在後面不會漏掉更好的
+            queue(line)
+            continue
         errors += cost
-        if end > start:
-            rest = rest[:start] + _USED + rest[end:]
+        rest = rest[:start] + _USED * len(span) + rest[end:]  # 長度不變，其他行記的位置仍然有效
     errors += len(rest.replace(_USED, ""))
     return max(0.0, 1 - errors / sum(map(len, lines)))
 

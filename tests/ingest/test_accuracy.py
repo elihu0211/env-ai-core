@@ -27,6 +27,12 @@ def test_one_reading_cannot_satisfy_two_answer_lines() -> None:
     assert char_accuracy("D-0599\nD-0599", "D-0599") == 0.5
 
 
+@pytest.mark.parametrize("truth", ["合計金額一百元整\n一", "一\n合計金額一百元整"])
+def test_a_short_line_does_not_cut_a_longer_near_match(truth: str) -> None:
+    # 短行「一」也出現在長行裡；長行錯一個字就只算一個錯
+    assert char_accuracy(truth, "合計金額一白元整\n一") == pytest.approx(1 - 1 / 9)
+
+
 def test_table_of_contents_leader_dots_are_not_content() -> None:
     assert char_accuracy("一、總則 ………………3", "一、總則 3") == 1
     assert char_accuracy("一、總則 ................3", "一、總則......3") == 1
