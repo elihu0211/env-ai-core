@@ -19,7 +19,7 @@ def memoize_model_json_schema[M: type[BaseModel]](cls: M) -> M:
 
     Idempotent: calling it multiple times on the same class is safe.
     """
-    if getattr(cls, "_is_json_schema_memoized", False):
+    if "_is_json_schema_memoized" in cls.__dict__:  # 只看本類別：父類別快取過，子類別仍要自己快取
         return cls
 
     orig_fn = cls.model_json_schema

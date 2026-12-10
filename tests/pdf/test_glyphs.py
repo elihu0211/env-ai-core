@@ -8,6 +8,7 @@ import pytest
 from _pdf_fixtures import lines_pdf
 
 from rag_ocr_core.pdf.glyphs import PageFrame, glyphs_in_region, ocr_glyphs, text_layer_glyphs
+from rag_ocr_core.pdf.text_geometry import Glyph, GlyphText
 
 _LINES = [(100, 700, "Hello World"), (100, 670, "Second line")]
 _CROP = (50, 100, 550, 760)
@@ -136,3 +137,16 @@ def test_partition_gives_each_glyph_to_one_region_the_smallest_containing_it() -
     parts = partition_glyphs(glyphs, 1, [whole_line, world, (95, 660, 300, 690)])
     assert [p.text for p in parts] == ["Hello", "World", "Second line"]
     assert sum(len([g for g in p.glyphs if g]) for p in parts) == len([g for g in glyphs.glyphs if g])
+
+
+def test_partition_keeps_whitespace_only_between_glyphs_of_the_same_region() -> None:
+    from rag_ocr_core.pdf.glyphs import partition_glyphs
+
+    def glyph(x: float, page: int = 1) -> Glyph:
+        return Glyph(page, (x, 0, x + 5, 10), (x, 0, x + 5, 10))
+
+    # 甲 乙｜丙（別頁）丁 戊：區塊之間、跨頁的字兩側，空白都不帶進任何一份。
+    boxes = (glyph(0), None, glyph(10), None, glyph(50), None, glyph(20, 2), None, glyph(60))
+    text = GlyphText("甲 乙 丙 丁 戊", boxes)
+    left, right, empty = partition_glyphs(text, 1, [(0, 0, 40, 10), (45, 0, 80, 10), (100, 0, 120, 10)])
+    assert (left.text, right.text, empty.text) == ("甲 乙", "丙戊", "")
