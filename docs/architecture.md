@@ -93,7 +93,7 @@ flowchart LR
 | 逐行座標的持久化 | `rag` 不 import `pdf`；欄位形狀由呼叫端的資料庫決定 |
 | 標題層級規則 | 切塊器收呼叫端傳入的判斷函式。公文編號這類規則不進本套件 |
 
-`DocumentReader` 逐頁讀出，並標出要覆核的低信心行與沒有字的區塊。它不切塊。
+`DocumentReader` 逐頁讀出，並標出要覆核的低信心行與沒有字的區塊。它不切塊。`DocumentReader` 與 `build_converter` 的表格預設是 `TableStructure.HIGH`。
 
 ## 尚未搬入
 
