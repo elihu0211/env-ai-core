@@ -74,6 +74,6 @@ flowchart LR
 | 套件 | 模組 | 可 import | 執行期依賴 |
 |---|---|---|---|
 | `rag_ocr_core.common` | `contract_model`、`cancellation`、`schema_cache`、`omittable`、`exc_text`、`table_chunk_format` | 無 | `pydantic` |
-| `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store`；I/O 放 `rag/adapters/` | `common` | 無 |
+| `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store` | `common` | 無 |
 | `rag_ocr_core.pdf` | `text_geometry`、`line_geometry`、`text_layer`、`glyphs`、`rasterize`、`page_furniture` | `common` | `pdf` extra；前兩個模組除外 |
 | `rag_ocr_core.ingest` | `ocr`、`form`、`docling_ocr` | `common`、`pdf` | 見 [依賴](packaging.md) |

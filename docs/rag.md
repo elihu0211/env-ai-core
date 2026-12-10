@@ -14,6 +14,6 @@
 | 指標 | `hit_at`、`reciprocal_rank`、`mean_reciprocal_rank`、`ndcg` | 名次或增益序列算成純量 |
 | 儲存 | `KbStorePort` | 合成 `KbDatasetStorePort`、`KbDocumentStorePort`、`KbChunkAdminPort`、`KbStatsPort`；另有 `KbSourceStorePort`、`KbChunkEncoderPort` |
 
-`kb_store` 是資料集、文件、切片與原檔的值型別和 `Protocol`。檢索查詢不在這個模組。`rag/adapters/` 目前沒有實作。
+`kb_store` 是資料集、文件、切片與原檔的值型別和 `Protocol`。檢索查詢不在這個模組。本套件目前沒有碰 I/O 的實作。
 
 `upsert_document` 把文件與全部切片放在同一個寫入。分段寫入是 `stage_chunks` 再 `publish_staged`：暫存世代 `available` 為 false，發佈前不會被檢索到。
