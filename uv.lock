@@ -1151,7 +1151,7 @@ wheels = [
 
 [[package]]
 name = "rag-ocr-core"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "." }
 
 [package.optional-dependencies]
