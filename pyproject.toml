@@ -7,9 +7,7 @@ requires-python = ">=3.14"
 authors = [
     { name = "Eli Hu", email = "elihu.develop@gmail.com" }
 ]
-dependencies = [
-    "pydantic>=2",
-]
+dependencies = []
 
 [project.optional-dependencies]
 # rag_ocr_core.pdf：text_layer／glyphs／rasterize 用 pypdfium2＋pillow（下限沿用消費端已核對過的版本）。
@@ -35,6 +33,7 @@ form = [
 docling = [
     "rag-ocr-core[ocr]",
     "docling-slim>=2.144,<3",
+    "pydantic>=2",
 ]
 # 搬 rag_ocr_core.ingest 其餘模組（docling_layout／chunker 等）時併進這裡。
 ingest = [
