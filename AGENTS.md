@@ -23,6 +23,7 @@
 - CI 跑 `ruff check`、`ruff format --check`、`mypy`（strict，只查 `src/`）、`pytest`。
 - 私有名稱以底線開頭，不寫 `__all__`。
 - 註解寫理由與取值量級，不複述程式。
+- clone 後跑一次 `lefthook install`：之後拉取、切分支、建 worktree 都自動 `uv sync`。
 
 ## 版本與發布
 

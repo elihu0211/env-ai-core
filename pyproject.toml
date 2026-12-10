@@ -48,6 +48,8 @@ rag_ocr = "rag_ocr_core.ingest.docling_ocr"
 
 [dependency-groups]
 dev = [
+    # 自引用全部 extra：uv sync 會移除沒要求的套件，不列的話不帶 --all-extras 一跑就少裝。
+    "rag-ocr-core[ingest,pdf]",
     "mypy>=2.4.1",
     "pytest",
     "pytest-asyncio",
