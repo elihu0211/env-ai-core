@@ -1,13 +1,13 @@
 """文字區塊逐行座標：區塊原文每一行落在 PDF 頁面上的位置，句子由字元區間取矩形。
 
-區塊文字由逐字序列（`envai_core.pdf.text_geometry.GlyphText`）組成，座標在組區塊的同一刻、從同一份逐字序列記下：
+區塊文字由逐字序列（`rag_ocr_core.pdf.text_geometry.GlyphText`）組成，座標在組區塊的同一刻、從同一份逐字序列記下：
 區塊與座標一起建、一起搬、一起丟，不存在「區塊有了、座標還沒算」或兩者對不上的狀態，所以不需要事後對齊、
 逐句驗收或回填。座標記到「行」與「行內每個字的左右邊界」，句子怎麼切與座標無關：切句規則改了，已存的座標照樣可用。
 
 - 一行（`LineRun`）＝同一頁、閱讀順序連續、行高相交、縫裡沒有段外字的一串字（`text_geometry.line_groups`）；
   矩形依整頁逐字序列避開段外字。句子只取一行的一部分時，左右邊界取該句頭尾字的字框，上下沿用整行。
 - 合成字（表格標頭、格與格之間的空白、跨頁補的標頭）沒有字框，不在任何一行的字裡。
-- 座標是 PDF 使用者空間（見 `envai_core.pdf.text_geometry`）。
+- 座標是 PDF 使用者空間（見 `rag_ocr_core.pdf.text_geometry`）。
 - 只依賴純 Python 的 `text_geometry`，不需要 `pdf` extra。座標怎麼序列化、存在哪裡由消費端決定，不在這裡。
 """
 
@@ -15,7 +15,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from envai_core.pdf.text_geometry import Box, GlyphText, line_groups, separable_glyphs
+from rag_ocr_core.pdf.text_geometry import Box, GlyphText, line_groups, separable_glyphs
 
 __all__ = [
     "ChunkLines",
@@ -52,7 +52,7 @@ type ChunkLines = tuple[str, tuple[LineRun, ...], Mapping[int, PageView]]
 def line_runs(text: GlyphText, page_text: GlyphText | None = None) -> tuple[LineRun, ...]:
     """*text*（同一頁的一段逐字文字）的逐行座標，位置是在 *text* 裡的位置。
 
-    *page_text*＝*text* 所在那一頁的完整逐字序列（`envai_core.pdf.glyphs.text_layer_glyphs`／`ocr_glyphs`），
+    *page_text*＝*text* 所在那一頁的完整逐字序列（`rag_ocr_core.pdf.glyphs.text_layer_glyphs`／`ocr_glyphs`），
     給了才避得開縫裡與邊緣的段外字。
     """
     by_page: dict[int, list[tuple[int, Any]]] = {}

@@ -1,6 +1,6 @@
 """文件解析管線：OCR 契約、RapidOCR 實作與薄工廠。"""
 
-from envai_core.ingest.ocr import (
+from rag_ocr_core.ingest.ocr import (
     BanCharsDecoder,
     DetModel,
     OcrEngine,

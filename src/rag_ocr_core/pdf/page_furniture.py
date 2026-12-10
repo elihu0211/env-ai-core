@@ -19,8 +19,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from envai_core.pdf.glyphs import PageFrame
-from envai_core.pdf.text_geometry import Box, GlyphText
+from rag_ocr_core.pdf.glyphs import PageFrame
+from rag_ocr_core.pdf.text_geometry import Box, GlyphText
 
 __all__ = ["MARGIN_BAND", "MIN_PAGES", "RepeatedFurniture", "detect_repeated_furniture"]
 

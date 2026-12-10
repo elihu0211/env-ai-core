@@ -2,7 +2,7 @@
 
 import pytest
 
-from envai_core.common.exc_text import describe_exc
+from rag_ocr_core.common.exc_text import describe_exc
 
 
 class _SilentTimeoutError(Exception):

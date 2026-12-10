@@ -3,7 +3,7 @@
 走官方介面：entry point 群組 ``docling``、``BaseOcrModel``。
 
 用法：``PdfPipelineOptions`` 設 ``allow_external_plugins=True``、``ocr_options=ocr_options()``，
-轉換時用 ``ocr_job`` 指定引擎與要辨字的頁（哪些頁的文字層不能用，可依 ``envai_core.pdf.text_layer`` 判斷）。
+轉換時用 ``ocr_job`` 指定引擎與要辨字的頁（哪些頁的文字層不能用，可依 ``rag_ocr_core.pdf.text_layer`` 判斷）。
 指定的頁整頁送辨字；其他頁的 PDF 文字格原樣保留。辨字結果一份交給 Docling 當文字格（版面分群、表格格子比對要用），
 一份原樣留在 ``OcrJob.results`` 供呼叫端使用。
 
@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from envai_core.ingest.ocr import OcrEngine, OcrPage
+from rag_ocr_core.ingest.ocr import OcrEngine, OcrPage
 
 OCR_SCALE = 3
 """渲染倍率（216 dpi），即 zoom 3。"""

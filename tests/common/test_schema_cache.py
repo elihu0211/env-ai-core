@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel
 
-from envai_core.common.schema_cache import memoize_model_json_schema
+from rag_ocr_core.common.schema_cache import memoize_model_json_schema
 
 
 class _Inner(BaseModel):

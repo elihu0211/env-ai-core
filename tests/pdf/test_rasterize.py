@@ -3,7 +3,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from _pdf_fixtures import middle_scan_pdf
 
-from envai_core.pdf.rasterize import rasterize_pages
+from rag_ocr_core.pdf.rasterize import rasterize_pages
 
 
 def _chars(path: Path, page_no: int) -> int:

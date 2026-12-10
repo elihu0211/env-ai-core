@@ -5,7 +5,7 @@
 
 - `dedupe_by_text_overlap`：同一段罐頭文字被多個切塊命中時只留名次最前那筆。
 - `FlattenedTableTwins`：純文字解析會把表格攤平成沒有表頭的正文切塊，入庫時另補一份保留表頭的
-  `【表格】` 切塊（見 `envai_core.common.table_chunk_format`）；攤平那份與同文件表格切塊（比對它出自
+  `【表格】` 切塊（見 `rag_ocr_core.common.table_chunk_format`）；攤平那份與同文件表格切塊（比對它出自
   原文的各列）近乎重複時，它就是那個表格切塊的「攤平分身」。
 
 `converge` 是精排後的收斂：依精排分數排序 → 攤平切塊換成它的表格分身、沿用較前的名次與分數
@@ -21,8 +21,8 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from envai_core.common.table_chunk_format import table_chunk_source_text
-from envai_core.rag.rerank import RerankResult, filter_by_rerank_score
+from rag_ocr_core.common.table_chunk_format import table_chunk_source_text
+from rag_ocr_core.rag.rerank import RerankResult, filter_by_rerank_score
 
 # 目錄項目＝標題＋點線引導符（4 個以上的點／間隔號／刪節號，點間可夾空白）＋頁碼（`2-13`、`15`、`iii`）。
 # 判準是版面特徵、不看語意；正文偶爾出現的省略號不會後接頁碼、也不會連續多筆。

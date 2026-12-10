@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from envai_core.rag.rerank import RerankResult, RerankUnavailableError, filter_by_rerank_score, rerank_fail_open
+from rag_ocr_core.rag.rerank import RerankResult, RerankUnavailableError, filter_by_rerank_score, rerank_fail_open
 
 # ── filter_by_rerank_score ──
 

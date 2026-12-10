@@ -7,7 +7,7 @@ import pypdfium2.raw as pdfium_c
 import pytest
 from _pdf_fixtures import lines_pdf
 
-from envai_core.pdf.glyphs import PageFrame, glyphs_in_region, ocr_glyphs, text_layer_glyphs
+from rag_ocr_core.pdf.glyphs import PageFrame, glyphs_in_region, ocr_glyphs, text_layer_glyphs
 
 _LINES = [(100, 700, "Hello World"), (100, 670, "Second line")]
 _CROP = (50, 100, 550, 760)
@@ -128,7 +128,7 @@ def test_supplementary_plane_char_is_one_glyph_not_two_surrogates() -> None:
 
 def test_partition_gives_each_glyph_to_one_region_the_smallest_containing_it() -> None:
     """Docling 的格子框互相重疊：同一個字不能進兩格，歸給包含它中心的最小那一格。"""
-    from envai_core.pdf.glyphs import partition_glyphs
+    from rag_ocr_core.pdf.glyphs import partition_glyphs
 
     glyphs = text_layer_glyphs(_page(), 1)
     whole_line = (95, 695, 300, 720)

@@ -2,7 +2,7 @@
 
 import pytest
 
-from envai_core.pdf.text_geometry import (
+from rag_ocr_core.pdf.text_geometry import (
     Box,
     Glyph,
     GlyphText,

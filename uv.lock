@@ -226,7 +226,7 @@ wheels = [
 ]
 
 [[package]]
-name = "envai-core"
+name = "rag-ocr-core"
 version = "0.11.0"
 source = { editable = "." }
 dependencies = [
@@ -271,9 +271,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "docling-slim", marker = "extra == 'docling'", specifier = ">=2.144,<3" },
-    { name = "envai-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
-    { name = "envai-core", extras = ["ocr"], marker = "extra == 'docling'" },
-    { name = "envai-core", extras = ["ocr"], marker = "extra == 'form'" },
+    { name = "rag-ocr-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
+    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'docling'" },
+    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'form'" },
     { name = "numpy", marker = "extra == 'form'", specifier = ">=2" },
     { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.20" },
     { name = "opencv-python-headless", marker = "extra == 'form'", specifier = ">=4.5.1.48" },
