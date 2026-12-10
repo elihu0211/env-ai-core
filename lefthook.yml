@@ -1,0 +1,6 @@
+# 拉取、切分支、建 worktree 之後同步 .venv：編輯器直接讀它，過期時 import 解析不到。已是最新時只花幾十毫秒。
+post-checkout: &sync
+  jobs:
+    - run: uv sync --frozen
+post-merge: *sync
+post-rewrite: *sync

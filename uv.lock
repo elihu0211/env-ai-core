@@ -1193,6 +1193,7 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "rag-ocr-core", extra = ["ingest", "pdf"] },
     { name = "ruff" },
 ]
 
@@ -1218,6 +1219,7 @@ dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "rag-ocr-core", extras = ["ingest", "pdf"] },
     { name = "ruff" },
 ]
 
