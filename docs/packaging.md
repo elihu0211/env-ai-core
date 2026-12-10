@@ -1,0 +1,36 @@
+# 依賴
+
+呼叫端查發行名稱、extra 與 git tag 鎖版。各 extra 解鎖的模組見 [架構](architecture.md)、[PDF](pdf.md)、[辨字](ingest.md)、[Docling 外掛](docling-ocr.md)。
+
+| | |
+|---|---|
+| 發行名稱 | `rag-ocr-core` |
+| import | `rag_ocr_core` |
+| Python | `>=3.14` |
+| 發布 | git tag `vX.Y.Z` |
+
+| extra | 解鎖 | 套件 |
+|---|---|---|
+| （基底） | `common`、`rag`、`pdf.text_geometry`、`pdf.line_geometry`、`ingest.ocr` 的型別與工廠 | `pydantic` |
+| `pdf` | 其餘 `pdf` 模組 | `pypdfium2`、`pillow` |
+| `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime` |
+| `form` | `ingest.form` | `ocr`、`numpy`、`opencv-python-headless` |
+| `docling` | `plugin_classes` 裡的外掛類別 | `ocr`、`docling-slim`（不含 `torch`） |
+| `ingest` | `ocr`、`form`、`docling` | 上面三個 extra |
+
+版面與表格模型用的完整 `docling`，以及 `torch` 的 index，由呼叫端宣告。
+
+```toml
+[project]
+dependencies = ["rag-ocr-core"]
+
+[tool.uv.sources]
+rag-ocr-core = { git = "https://github.com/elihu0211/rag-ocr-core", tag = "vX.Y.Z" }
+```
+
+本機改這個套件時，path 指到 checkout（這段不進版控）：
+
+```toml
+[tool.uv.sources]
+rag-ocr-core = { path = "/path/to/local/checkout", editable = true }
+```
