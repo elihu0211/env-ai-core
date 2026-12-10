@@ -1,6 +1,91 @@
 # rag-ocr-core
 
-規格索引。本體在 `docs/`。
+檢索融合與收斂、PDF 文字幾何、整頁辨字、Docling OCR 外掛。
+
+## 安裝
+
+```toml
+[project]
+dependencies = ["rag-ocr-core"]
+
+[tool.uv.sources]
+rag-ocr-core = { git = "https://github.com/elihu0211/rag-ocr-core", tag = "vX.Y.Z" }
+```
+
+extra、本機 path 與 Python 版本見 [依賴](docs/packaging.md)。
+
+## 架構
+
+箭頭是 import 方向。`rag` 與 `pdf` 互不 import，`ingest` 不 import `rag`。模組表見 [架構規格](docs/architecture.md)。
+
+```mermaid
+---
+config:
+  look: neo
+  flowchart:
+    curve: basis
+    nodeSpacing: 28
+    rankSpacing: 46
+---
+flowchart LR
+    subgraph Host["呼叫端"]
+        direction TB
+        App["應用"]
+        Adapter["I/O adapter"]
+    end
+
+    subgraph Ingest["ingest"]
+        direction TB
+        DoclingOcr["docling_ocr"]
+        Form["form"]
+        Ocr["ocr"]
+    end
+
+    subgraph Pdf["pdf"]
+        direction TB
+        TextLayer["text_layer"]
+        Glyphs["glyphs"]
+        Geometry["text_geometry"]
+        Lines["line_geometry"]
+        Raster["rasterize"]
+        Furniture["page_furniture"]
+    end
+
+    subgraph Rag["rag"]
+        direction TB
+        Fusion["fusion"]
+        Rerank["rerank"]
+        Selection["selection"]
+        Metrics["metrics"]
+        Store["kb_store"]
+    end
+
+    subgraph Common["common"]
+        direction TB
+        Contract["contract_model"]
+        Cancel["cancellation"]
+        Schema["schema_cache"]
+        Omit["omittable"]
+        Exc["exc_text"]
+        TableFmt["table_chunk_format"]
+    end
+
+    Host --> Ingest
+    Host --> Pdf
+    Host --> Rag
+    Ingest --> Pdf
+    Ingest --> Common
+    Pdf --> Common
+    Rag --> Common
+
+    style Host fill:transparent,stroke:#D97706,stroke-width:1.5px
+    style Ingest fill:transparent,stroke:#7C3AED,stroke-width:1.5px
+    style Pdf fill:transparent,stroke:#2563EB,stroke-width:1.5px
+    style Rag fill:transparent,stroke:#059669,stroke-width:1.5px
+    style Common fill:transparent,stroke:#64748B,stroke-width:1.5px
+```
+
+## 規格
 
 | 規格 | 類型 | 範圍 |
 |---|---|---|
@@ -8,6 +93,6 @@
 | [PDF](docs/pdf.md) | 參考 | 文字層預檢、字框與頁面分流 |
 | [檢索](docs/rag.md) | 參考 | 融合、精排、收斂、指標與儲存契約 |
 | [辨字](docs/ingest.md) | 參考 | 整頁辨字與固定版面表單 |
-| [Docling 外掛](docs/docling-ocr.md) | 參考 | entry point `envai_ocr` |
+| [Docling 外掛](docs/docling-ocr.md) | 參考 | entry point `rag_ocr` |
 | [common](docs/common.md) | 參考 | 契約基底、取消、表格切塊 |
 | [依賴](docs/packaging.md) | 參考 | 發行名稱、extra 與 git tag |

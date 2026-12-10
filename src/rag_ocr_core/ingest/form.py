@@ -55,11 +55,13 @@ class CellText:
 
 
 def cell_engine(**config: Any) -> OcrEngine:
-    """裁下的格子用的引擎：低分行一律保留。丟掉一行，剩下的半截會被當成整格的值。
+    """裁下的格子用的引擎。低分行一律保留：丟掉一行，剩下的半截會被當成整格的值。
+    偵測用 v5 mobile：單格用 v6 small，信心高的錯值較多。
 
-    ``config`` 傳給 ``RapidOcrConfig``（例如 ``banned_chars``、``threads``）。
+    ``config`` 傳給 ``RapidOcrConfig``（例如 ``banned_chars``、``threads``），同名時蓋過上述設定。
     """
-    return create_ocr_engine("rapidocr", config=RapidOcrConfig(non_han_min_score=0.0, **config))
+    settings = {"non_han_min_score": 0.0, "det_model": "ppocrv5_mobile", **config}
+    return create_ocr_engine("rapidocr", config=RapidOcrConfig(**settings))
 
 
 def align(scan: Any, blank: Any) -> tuple[Any, Any]:
