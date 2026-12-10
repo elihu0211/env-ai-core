@@ -3,7 +3,7 @@
 分層定位：
 - ``OcrPage``、``OcrWord``、``OcrEngine`` 為純型別與 Protocol，不依賴 ``rapidocr``，
   消費端與測試可直接用於依賴注入而不必安裝重型推論套件。
-- ``RapidOcrEngine`` 封裝 PP-OCR 偵測（預設 v5 mobile，可選 v6 small）與 PP-OCRv6 small 辨識（ONNX Runtime），
+- ``RapidOcrEngine`` 封裝 PP-OCR 偵測（預設 v6 small，可選 v5 mobile）與 PP-OCRv6 small 辨識（ONNX Runtime），
   延遲到第一次辨字時載入模型；任何一步載入失敗直接拋錯，不靜默降級。
 - 限定解碼（``BanCharsDecoder``）為可選策略：由消費端依目標語系傳入 ``banned_chars``，
   本模組不內建特定地區或客戶字表。
@@ -98,6 +98,26 @@ def onnx_threads() -> int:
     return max(cores, 1)
 
 
+def reading_order(boxes: Sequence[Sequence[Sequence[float]]]) -> list[int]:
+    """回傳行框的閱讀順序（索引）：只對調相鄰、同一列、水平重疊而左右排反的兩框。
+
+    RapidOCR 依框頂排序，同一列兩框的框頂差得多時左右會排反（寬字距的標題常見）。
+    整頁按列重排會把多欄表格的儲存格打散，所以不做。
+    """
+
+    def extent(box: Sequence[Sequence[float]]) -> tuple[float, float, float, float]:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        return min(xs), max(xs), (min(ys) + max(ys)) / 2, max(ys) - min(ys)
+
+    order = list(range(len(boxes)))
+    for i in range(len(order) - 1):
+        left, _, middle, height = extent(boxes[order[i]])
+        next_left, next_right, next_middle, next_height = extent(boxes[order[i + 1]])
+        if abs(middle - next_middle) <= min(height, next_height) / 2 and next_left < left < next_right:
+            order[i], order[i + 1] = order[i + 1], order[i]
+    return order
+
+
 class BanCharsDecoder:
     """包裝 CTC 解碼器：取最大機率前把禁用字索引的機率歸零，不改動呼叫端陣列。"""
 
@@ -116,7 +136,7 @@ class BanCharsDecoder:
 
 @dataclass(frozen=True, slots=True)
 class RapidOcrConfig:
-    """``RapidOcrEngine`` 參數。辨識固定用 PP-OCRv6 small。"""
+    """``RapidOcrEngine`` 參數。預設值給整頁辨字用；辨識固定用 PP-OCRv6 small。"""
 
     threads: int | None = None
     banned_chars: str = ""
@@ -128,9 +148,12 @@ class RapidOcrConfig:
     rec_batch_num: int = 6
     non_han_min_score: float = 0.6
     use_cls: bool = False
-    det_model: DetModel = "ppocrv5_mobile"
-    """偵測模型。整頁辨識用 ``ppocrv6_small`` 的字元正確率略高（不到 0.5 個百分點）；裁下的單格用它，
-    信心高的錯值反而較多，所以預設是 ``ppocrv5_mobile``。換模型前用自己的資料量過。"""
+    det_model: DetModel = "ppocrv6_small"
+    """偵測模型。整頁用 v6 small 的字元正確率略高於 v5 mobile（差不到 1 個百分點）；裁下的單格相反，
+    v6 small 信心高的錯值較多，所以 ``form.cell_engine`` 用 ``ppocrv5_mobile``。"""
+    det_box_thresh: float = 0.3
+    """偵測框的信心門檻（RapidOCR ``Det.box_thresh``）。比 RapidOCR 預設的 0.5 低：能框到較多單獨一個數字
+    與表格裡的佔位符號，多讀的雜訊增加很少。"""
 
     def __post_init__(self) -> None:
         if self.det_model not in _DET_MODELS:
@@ -164,6 +187,7 @@ class RapidOcrEngine:
                     params={
                         "Det.ocr_version": getattr(OCRVersion, det_version),
                         "Det.model_type": getattr(ModelType, det_size),
+                        "Det.box_thresh": cfg.det_box_thresh,
                         "Rec.ocr_version": OCRVersion.PPOCRV6,
                         "Rec.model_type": ModelType.SMALL,
                         "Global.use_cls": cfg.use_cls,
@@ -200,7 +224,14 @@ class RapidOcrEngine:
             scores.append(score)
             words.append(tuple((str(w[0]), float(w[1]), w[2]) for w in out.word_results[index]))
             boxes.append(tuple((float(p[0]), float(p[1])) for p in out.boxes[index]))
-        return OcrPage((width, height), tuple(texts), tuple(scores), tuple(words), tuple(boxes))
+        order = reading_order(boxes)
+        return OcrPage(
+            (width, height),
+            tuple(texts[i] for i in order),
+            tuple(scores[i] for i in order),
+            tuple(words[i] for i in order),
+            tuple(boxes[i] for i in order),
+        )
 
 
 _FACTORIES: dict[str, OcrEngineFactory] = {

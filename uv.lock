@@ -226,72 +226,6 @@ wheels = [
 ]
 
 [[package]]
-name = "rag-ocr-core"
-version = "0.11.0"
-source = { editable = "." }
-dependencies = [
-    { name = "pydantic" },
-]
-
-[package.optional-dependencies]
-docling = [
-    { name = "docling-slim" },
-    { name = "onnxruntime" },
-    { name = "rapidocr" },
-]
-form = [
-    { name = "numpy" },
-    { name = "onnxruntime" },
-    { name = "opencv-python-headless" },
-    { name = "rapidocr" },
-]
-ingest = [
-    { name = "docling-slim" },
-    { name = "numpy" },
-    { name = "onnxruntime" },
-    { name = "opencv-python-headless" },
-    { name = "rapidocr" },
-]
-ocr = [
-    { name = "onnxruntime" },
-    { name = "rapidocr" },
-]
-pdf = [
-    { name = "pillow" },
-    { name = "pypdfium2" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "docling-slim", marker = "extra == 'docling'", specifier = ">=2.144,<3" },
-    { name = "rag-ocr-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
-    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'docling'" },
-    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'form'" },
-    { name = "numpy", marker = "extra == 'form'", specifier = ">=2" },
-    { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.20" },
-    { name = "opencv-python-headless", marker = "extra == 'form'", specifier = ">=4.5.1.48" },
-    { name = "pillow", marker = "extra == 'pdf'", specifier = ">=13.0.0" },
-    { name = "pydantic", specifier = ">=2" },
-    { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=5.12.1" },
-    { name = "rapidocr", marker = "extra == 'ocr'", specifier = ">=3.10.0" },
-]
-provides-extras = ["pdf", "ocr", "form", "docling", "ingest"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[[package]]
 name = "filetype"
 version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -956,6 +890,72 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bb/85/62d54e223b4bc89ff85f087a5ce2648e5d929d3214d64613dbae17d5e045/pyyaml-6.0.4-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:a65339c24f2fb8d4419e06ceec1bda98bdcff727b3b533a81d5af6bb2dd34520", size = 845763, upload-time = "2026-11-20T23:37:01.331Z" },
     { url = "https://files.pythonhosted.org/packages/eb/40/6bd9090368664be984a83fd7fe64f8e044b067a52449679c309706e3199d/pyyaml-6.0.4-cp315-cp315t-win_amd64.whl", hash = "sha256:a3cc63af3d639d1609143711837b926183418260aae89ed95193c07b25b99d33", size = 163170, upload-time = "2026-11-20T23:37:02.3Z" },
     { url = "https://files.pythonhosted.org/packages/0d/22/468d36762a0c650cf2295052998eb1d419053335ea9ff48a043f5ae4d578/pyyaml-6.0.4-cp315-cp315t-win_arm64.whl", hash = "sha256:d276f23e2371deb5ee68dd252cc9c2402b806b54d8d2cc7efbb6c34c3a78d886", size = 156942, upload-time = "2026-11-20T23:37:03.209Z" },
+]
+
+[[package]]
+name = "rag-ocr-core"
+version = "0.12.0"
+source = { editable = "." }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.optional-dependencies]
+docling = [
+    { name = "docling-slim" },
+    { name = "onnxruntime" },
+    { name = "rapidocr" },
+]
+form = [
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "opencv-python-headless" },
+    { name = "rapidocr" },
+]
+ingest = [
+    { name = "docling-slim" },
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "opencv-python-headless" },
+    { name = "rapidocr" },
+]
+ocr = [
+    { name = "onnxruntime" },
+    { name = "rapidocr" },
+]
+pdf = [
+    { name = "pillow" },
+    { name = "pypdfium2" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "docling-slim", marker = "extra == 'docling'", specifier = ">=2.144,<3" },
+    { name = "numpy", marker = "extra == 'form'", specifier = ">=2" },
+    { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.20" },
+    { name = "opencv-python-headless", marker = "extra == 'form'", specifier = ">=4.5.1.48" },
+    { name = "pillow", marker = "extra == 'pdf'", specifier = ">=13.0.0" },
+    { name = "pydantic", specifier = ">=2" },
+    { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=5.12.1" },
+    { name = "rag-ocr-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
+    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'docling'" },
+    { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'form'" },
+    { name = "rapidocr", marker = "extra == 'ocr'", specifier = ">=3.10.0" },
+]
+provides-extras = ["pdf", "ocr", "form", "docling", "ingest"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "ruff" },
 ]
 
 [[package]]

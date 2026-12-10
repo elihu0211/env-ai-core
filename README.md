@@ -140,7 +140,7 @@ flowchart TB
 
 ### 辨字
 
-`OcrEngine.recognize` 吃 BGR 影像，回 `OcrPage`（`texts`、`scores`、`word_results`、`line_boxes` 逐行對齊）。`OcrEngine`、`OcrPage`、`create_ocr_engine` 不載入 `rapidocr`；`RapidOcrEngine.recognize` 才載入模型。偵測預設 `ppocrv5_mobile`，可改 `ppocrv6_small`；辨識是 PP-OCRv6 small，推論是 ONNX Runtime。`register_ocr_engine` 在程序內替換 `kind`。
+`OcrEngine.recognize` 吃 BGR 影像，回 `OcrPage`（`texts`、`scores`、`word_results`、`line_boxes` 逐行對齊）。`OcrEngine`、`OcrPage`、`create_ocr_engine` 不載入 `rapidocr`；`RapidOcrEngine.recognize` 才載入模型。整頁偵測預設 `ppocrv6_small`、框的信心門檻 `det_box_thresh` 0.3；裁下單格的 `cell_engine` 改用 `ppocrv5_mobile`；同一列重疊而左右排反的兩行會對調；辨識是 PP-OCRv6 small，推論是 ONNX Runtime。`register_ocr_engine` 在程序內替換 `kind`。
 
 | 進入點 | 行為 | extra |
 |---|---|---|
@@ -165,7 +165,7 @@ flowchart TB
 
 ## Docling OCR 外掛
 
-entry point 群組 `docling`，名稱 `envai_ocr`，目標 `rag_ocr_core.ingest.docling_ocr`。Docling 只在 `allow_external_plugins=True` 時載入它。外掛類別在 `plugin_classes()` 第一次被呼叫時才定義，沒裝 Docling 也能 import 這個模組。
+entry point 群組 `docling`，名稱 `rag_ocr`，目標 `rag_ocr_core.ingest.docling_ocr`。Docling 只在 `allow_external_plugins=True` 時載入它。外掛類別在 `plugin_classes()` 第一次被呼叫時才定義，沒裝 Docling 也能 import 這個模組。
 
 ```mermaid
 ---
@@ -176,7 +176,7 @@ sequenceDiagram
     autonumber
     participant App as 呼叫端
     participant Docling as Docling
-    participant Plugin as envai_ocr
+    participant Plugin as rag_ocr
     participant Engine as OcrEngine
 
     App->>Docling: allow_external_plugins=True
@@ -196,7 +196,7 @@ sequenceDiagram
 
 | 參數 | 值 |
 |---|---|
-| `OCR_KIND` | `envai_ocr` |
+| `OCR_KIND` | `rag_ocr` |
 | `OCR_SCALE` | `3`（216 dpi） |
 | `OcrJob.ocr_pages` | 1 起算的頁集合；`None` 表示每一頁 |
 | `OcrJob.engine` | 呼叫端注入的 `OcrEngine`，無全域單例 |

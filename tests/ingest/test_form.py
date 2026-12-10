@@ -128,3 +128,5 @@ def test_cell_engine_keeps_low_score_lines() -> None:
 
     assert isinstance(engine, RapidOcrEngine)
     assert (engine.config.non_han_min_score, engine.config.banned_chars) == (0.0, "x")
+    assert engine.config.det_model == "ppocrv5_mobile"
+    assert cell_engine(det_model="ppocrv6_small").config.det_model == "ppocrv6_small"
