@@ -7,7 +7,7 @@
 - `common` 不 import 其他子套件。
 - `rag`、`pdf` 可 import `common`；兩者不互相 import，也不 import `ingest`。
 - `ingest` 可 import `common`、`pdf`。
-- 碰 I/O 的實作（HTTP client、Postgres 字面格式化等）放 `rag/adapters/`；`rag/` 其餘模組是純函式與值型別。
+- 碰 I/O 的實作（HTTP client、Postgres 字面格式化等）放 `rag/adapters/`（有第一個實作時才建）；`rag/` 其餘模組是純函式與值型別。
 
 ## 範圍
 
