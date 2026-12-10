@@ -16,6 +16,7 @@ from typing import Any
 
 import pypdfium2 as pdfium
 
+from rag_ocr_core.ingest.docling_layout import TableStructure, table_structure_options
 from rag_ocr_core.ingest.docling_ocr import OCR_SCALE, OcrJob, ocr_job, ocr_options
 from rag_ocr_core.ingest.ocr import OcrEngine, RapidOcrConfig, create_ocr_engine
 from rag_ocr_core.pdf.rasterize import rasterize_pages
@@ -61,7 +62,7 @@ class PageReading:
         return "".join(self.lines)
 
 
-def _build_converter() -> Any:
+def _build_converter(table: TableStructure = TableStructure.HIGH) -> Any:
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import LayoutObjectDetectionOptions, PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
@@ -74,6 +75,7 @@ def _build_converter() -> Any:
         allow_external_plugins=True,
         ocr_options=ocr_options(),
         do_table_structure=True,
+        table_structure_options=table_structure_options(table),
     )
     return DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
 
@@ -140,14 +142,20 @@ def _inspect(source: Path, pages: Iterable[int] | None) -> tuple[list[int], froz
 class DocumentReader:
     """載一次模型，讀多份檔。辨字引擎共用推論 session，不可並行呼叫。"""
 
-    def __init__(self, *, engine: OcrEngine | None = None, min_score: float = 0.8) -> None:
+    def __init__(
+        self,
+        *,
+        engine: OcrEngine | None = None,
+        min_score: float = 0.8,
+        table: TableStructure = TableStructure.HIGH,
+    ) -> None:
         """*min_score* 以下的辨字行列入 `PageReading.low_confidence`。
 
-        預設引擎連低分的非漢字行也保留：丟掉就沒有人能覆核它。
+        預設引擎連低分的非漢字行也保留：丟掉就沒有人能覆核它。表格預設高配置。
         """
         self._engine = engine or create_ocr_engine("rapidocr", config=RapidOcrConfig(non_han_min_score=0.0))
         self._min_score = min_score
-        self._converter = _build_converter()
+        self._converter = _build_converter(table)
 
     def read(self, source: Path, pages: Iterable[int] | None = None) -> Iterator[PageReading]:
         """逐頁讀 *source*，讀完一頁交一頁。*pages* 是 1 起算的頁碼，超出範圍的略過；None 是整份。"""

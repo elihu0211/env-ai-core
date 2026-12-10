@@ -5,9 +5,20 @@ from types import SimpleNamespace
 from typing import Any
 
 from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import TableFormerMode
+from docling.datamodel.pipeline_options import (
+    GraniteVisionTableStructureOptions,
+    TableFormerMode,
+    TableStructureOptions,
+)
 
-from rag_ocr_core.ingest.docling_layout import _box, _page_layouts, _under_table, build_converter, parse_page_range
+from rag_ocr_core.ingest.docling_layout import (
+    TableStructure,
+    _box,
+    _page_layouts,
+    _under_table,
+    build_converter,
+    parse_page_range,
+)
 from rag_ocr_core.ingest.layout import LayoutRegion, LayoutTable
 from rag_ocr_core.ingest.ocr import OcrPage
 
@@ -172,12 +183,18 @@ def test_parse_page_range_limits_ocr_pages_to_the_range() -> None:
     assert pages[0].ocr is None
 
 
-def test_build_converter_uses_accurate_tables_and_external_plugins() -> None:
+def test_build_converter_uses_the_high_table_structure() -> None:
     converter = build_converter(threads=2)
     options = converter.format_to_options[InputFormat.PDF].pipeline_options
     assert options.allow_external_plugins is True
     assert options.ocr_options.kind == "rag_ocr"
-    assert options.table_structure_options.mode is TableFormerMode.ACCURATE
-    assert options.table_structure_options.do_cell_matching is True
+    assert isinstance(options.table_structure_options, GraniteVisionTableStructureOptions)
     assert options.accelerator_options.num_threads == 2
     assert options.generate_page_images is False
+
+
+def test_build_converter_can_select_tableformer() -> None:
+    options = build_converter(table=TableStructure.ACCURATE).format_to_options[InputFormat.PDF].pipeline_options
+    assert isinstance(options.table_structure_options, TableStructureOptions)
+    assert options.table_structure_options.mode is TableFormerMode.ACCURATE
+    assert options.table_structure_options.do_cell_matching is True

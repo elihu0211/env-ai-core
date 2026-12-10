@@ -2,7 +2,7 @@
 
 一次只 convert 一段頁（``page_range``），處理完就丟掉 Docling 文件物件：整份一次轉會讓記憶體隨頁數成長。
 
-版面模型用 Docling 預設，表格用 TableFormer ACCURATE。文字不取 ``item.text``：呼叫端用逐字序列組內文，這裡只交框
+版面模型用 Docling 預設，表格預設 `TableStructure.HIGH`。文字不取 ``item.text``：呼叫端用逐字序列組內文，這裡只交框
 （顯示座標 pt、左上原點）。唯一例外是表名（``caption_text``）：它沒有逐字框，只作為整表的標題句。表名區塊本身仍是一框。
 
 哪些頁辨字由呼叫端決定（``ocr_pages``）。沒傳引擎就用 `create_ocr_engine()`，不含禁字；要排除地區用字由呼叫端傳入引擎。
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -35,11 +36,35 @@ def _under_table(item: Any, doc: Any, table_type: Any) -> bool:
     return False
 
 
-def build_converter(*, threads: int = 4) -> Any:
+class TableStructure(StrEnum):
+    """表格結構。只作用在版面框出的表，不整頁辨字。"""
+
+    HIGH = "high"
+    """granite-vision，輸出 OTSL。第一次讀取才載入，需要完整的 docling（含 torch）。"""
+    ACCURATE = "accurate"
+    """TableFormer accurate，並做格子配對。"""
+
+
+def table_structure_options(structure: TableStructure = TableStructure.HIGH) -> Any:
+    """Docling 的表格結構選項。預設高配置，不把模型名寫進程式。"""
+    from docling.datamodel.pipeline_options import (
+        GraniteVisionTableStructureOptions,
+        TableFormerMode,
+        TableStructureOptions,
+    )
+
+    match TableStructure(structure):
+        case TableStructure.HIGH:
+            return GraniteVisionTableStructureOptions()
+        case TableStructure.ACCURATE:
+            return TableStructureOptions(mode=TableFormerMode.ACCURATE, do_cell_matching=True)
+
+
+def build_converter(*, threads: int = 4, table: TableStructure = TableStructure.HIGH) -> Any:
     """Docling ``DocumentConverter``。版面與表格模型走 CPU；``threads`` 是該路徑的執行緒數，預設 4。"""
     from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
-    from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode, TableStructureOptions
+    from docling.datamodel.pipeline_options import PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
     options = PdfPipelineOptions()
@@ -47,11 +72,7 @@ def build_converter(*, threads: int = 4) -> Any:
     options.do_ocr = True
     options.ocr_options = ocr_options()
     options.do_table_structure = True
-    # 釘死 ACCURATE 與格子配對，不跟著 Docling 的預設走。
-    options.table_structure_options = TableStructureOptions(
-        mode=TableFormerMode.ACCURATE,
-        do_cell_matching=True,
-    )
+    options.table_structure_options = table_structure_options(table)
     options.generate_page_images = False
     options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU, num_threads=threads)
     return DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
