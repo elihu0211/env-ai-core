@@ -56,3 +56,14 @@ def test_subclass_does_not_reuse_the_parents_cached_schema() -> None:
 
     assert "extra" in Child.model_json_schema()["properties"]
     assert "extra" not in parent.model_json_schema()["properties"]
+
+
+def test_decorating_a_subclass_of_a_memoized_model_caches_the_subclass_too() -> None:
+    parent = memoize_model_json_schema(_outer())
+
+    class Child(parent):  # type: ignore[valid-type, misc]
+        extra: int
+
+    memoize_model_json_schema(Child)
+    assert "model_json_schema" in Child.__dict__
+    assert "extra" in Child.model_json_schema()["properties"]

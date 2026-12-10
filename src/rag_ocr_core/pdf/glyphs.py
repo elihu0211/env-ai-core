@@ -231,7 +231,8 @@ def glyphs_in_region(text: GlyphText, page_no: int, region: Box) -> GlyphText:
     沒有字框的字（空白、換行）只在前後最近的有框字都入選時保留，所以框內的字間空白與換行還在、框外的不會混進來。
     組切片時同一頁有好幾個區塊要用 `partition_glyphs`，免得區塊重疊時同一個字被取兩次。
     """
-    return _select(text, [g is not None and g.page == page_no and _center_in(g.box, region) for g in text.glyphs])
+    owner = [0 if g is not None and g.page == page_no and _center_in(g.box, region) else None for g in text.glyphs]
+    return _split_by_owner(text, owner, 1)[0]
 
 
 def _box_area(box: Box) -> float:
@@ -245,34 +246,37 @@ def partition_glyphs(text: GlyphText, page_no: int, regions: Sequence[Box]) -> l
     逐一 `glyphs_in_region` 會讓同一個字進兩格，切片文字就多出一個字，矩形內的字也跟著對不上（實測
     表格的字有 1%～67% 落在不止一格）。每個區塊內的字照頁內順序；框內的空白與換行同 `glyphs_in_region`。
     """
-    owner: list[int | None] = []
-    order = sorted(range(len(regions)), key=lambda i: (_box_area(regions[i]), i))
-    for glyph in text.glyphs:
-        if glyph is None or glyph.page != page_no:
-            owner.append(None)
-            continue
-        owner.append(next((i for i in order if _center_in(glyph.box, regions[i])), None))
-    parts: list[GlyphText] = []
-    for region_index in range(len(regions)):
-        inside = [o == region_index for o in owner]
-        parts.append(_select(text, inside))
-    return parts
-
-
-def _select(text: GlyphText, inside: Sequence[bool]) -> GlyphText:
-    """*inside* 標出的字，加上前後最近的有框字都入選的空白與換行。"""
-    keep = list(inside)
-    previous_inside = False
-    pending: list[int] = []
+    by_area = sorted(enumerate(regions), key=lambda item: (_box_area(item[1]), item[0]))
+    owner: list[int | None] = [None] * len(text.glyphs)
     for index, glyph in enumerate(text.glyphs):
-        if glyph is None:
-            if previous_inside:
-                pending.append(index)
+        if glyph is None or glyph.page != page_no:
             continue
-        if inside[index] and previous_inside:
-            for pending_index in pending:
-                keep[pending_index] = True
+        # 判準同 `_center_in`；字×區塊可達百萬次，字中心只算一次、不逐次呼叫函式。
+        cx, cy = (glyph.box[0] + glyph.box[2]) / 2, (glyph.box[1] + glyph.box[3]) / 2
+        for region_index, (left, bottom, right, top) in by_area:
+            if left <= cx <= right and bottom <= cy <= top:
+                owner[index] = region_index
+                break
+    return _split_by_owner(text, owner, len(regions))
+
+
+def _split_by_owner(text: GlyphText, owner: Sequence[int | None], count: int) -> list[GlyphText]:
+    """依 *owner*（每個字歸第幾份，不歸任何一份為 None）一趟分成 *count* 份，各自保持原順序。
+
+    沒有字框的字（空白、換行）只在前後最近的有框字屬於同一份時跟著那一份。區塊數可達數百（表格的每一格），
+    所以不能每一份各掃一次整頁。
+    """
+    picked: list[list[int]] = [[] for _ in range(count)]
+    previous: int | None = None
+    pending: list[int] = []
+    for index, (glyph, part) in enumerate(zip(text.glyphs, owner, strict=True)):
+        if glyph is None:
+            pending.append(index)
+            continue
+        if part is not None:
+            if part == previous:
+                picked[part].extend(pending)
+            picked[part].append(index)
+        previous = part
         pending = []
-        previous_inside = inside[index]
-    selected = [index for index, kept in enumerate(keep) if kept]
-    return GlyphText("".join(text.text[i] for i in selected), tuple(text.glyphs[i] for i in selected))
+    return [GlyphText("".join(text.text[i] for i in p), tuple(text.glyphs[i] for i in p)) for p in picked]

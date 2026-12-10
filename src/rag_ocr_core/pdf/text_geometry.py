@@ -303,14 +303,7 @@ def _nested(a: Box, b: Box) -> bool:
 def separable_glyphs(
     located: Sequence[tuple[int, Glyph]], page_text: GlyphText | None
 ) -> tuple[list[tuple[int, Glyph]], list[Box]]:
-    """*located*（同一頁、依序的（位置, 字））裡畫得出矩形的字，與要避開的段外字框；判準見 `_separable`。"""
-    return _separable(located, page_text)
-
-
-def _separable(
-    located: Sequence[tuple[int, Glyph]], page_text: GlyphText | None
-) -> tuple[list[tuple[int, Glyph]], list[Box]]:
-    """這一段在這一頁畫得出來的字，與要避開的段外字框。
+    """*located*（同一頁、依序的（位置, 字））裡畫得出矩形的字，與要避開的段外字框。
 
     文字層頁上，段內字與段外字的緊框若互相包含（標點整個落在下一行行首字的框裡、密排表格裡「1」落在「號」的框裡、
     同一位置疊印兩次），pdfium 的 `get_text_bounded` 不可能只框出其中一個：這種字不畫矩形。
