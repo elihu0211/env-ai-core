@@ -1,6 +1,6 @@
 [project]
 name = "envai-core"
-version = "0.9.0"
+version = "0.10.0"
 description = "跨專案共用的資料清洗與 RAG 核心函式庫"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -24,11 +24,26 @@ ocr = [
     "rapidocr>=3.10.0",
     "onnxruntime>=1.20",
 ]
-# 搬 envai_core.ingest 其餘模組（docling_layout／chunker 等）時補 docling，
-# 連帶 torch-cpu index（見消費端根 pyproject.toml 的 [tool.uv.index]／[tool.uv.sources] 寫法）。
-ingest = [
+# envai_core.ingest.form：rapidocr 本身就依賴 opencv-python-headless；這裡明列是因為 form 直接 import cv2。
+form = [
     "envai-core[ocr]",
+    "numpy>=2",
+    "opencv-python-headless>=4.5.1.48",
 ]
+# envai_core.ingest.docling_ocr：只要外掛介面，用 docling-slim（不帶 torch）。
+# 版面與表格模型由消費端裝完整的 docling，torch 的來源 index 也由消費端指定。
+docling = [
+    "envai-core[ocr]",
+    "docling-slim>=2.144,<3",
+]
+# 搬 envai_core.ingest 其餘模組（docling_layout／chunker 等）時併進這裡。
+ingest = [
+    "envai-core[docling,form,ocr]",
+]
+
+# Docling 只在 allow_external_plugins=True 時 import 外部外掛。
+[project.entry-points.docling]
+envai_ocr = "envai_core.ingest.docling_ocr"
 
 [dependency-groups]
 dev = [
