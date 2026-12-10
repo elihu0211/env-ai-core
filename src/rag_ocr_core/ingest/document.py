@@ -62,7 +62,7 @@ class PageReading:
         return "".join(self.lines)
 
 
-def _build_converter(table: TableStructure = TableStructure.HIGH) -> Any:
+def _build_converter(table: TableStructure = TableStructure.ACCURATE) -> Any:
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import LayoutObjectDetectionOptions, PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
@@ -147,11 +147,11 @@ class DocumentReader:
         *,
         engine: OcrEngine | None = None,
         min_score: float = 0.8,
-        table: TableStructure = TableStructure.HIGH,
+        table: TableStructure = TableStructure.ACCURATE,
     ) -> None:
         """*min_score* 以下的辨字行列入 `PageReading.low_confidence`。
 
-        預設引擎連低分的非漢字行也保留：丟掉就沒有人能覆核它。表格預設高配置。
+        預設引擎連低分的非漢字行也保留：丟掉就沒有人能覆核它。表格預設 TableFormer accurate。
         """
         self._engine = engine or create_ocr_engine("rapidocr", config=RapidOcrConfig(non_han_min_score=0.0))
         self._min_score = min_score

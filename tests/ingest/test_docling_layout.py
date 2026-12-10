@@ -183,18 +183,18 @@ def test_parse_page_range_limits_ocr_pages_to_the_range() -> None:
     assert pages[0].ocr is None
 
 
-def test_build_converter_uses_the_high_table_structure() -> None:
+def test_build_converter_uses_tableformer_by_default() -> None:
     converter = build_converter(threads=2)
     options = converter.format_to_options[InputFormat.PDF].pipeline_options
     assert options.allow_external_plugins is True
     assert options.ocr_options.kind == "rag_ocr"
-    assert isinstance(options.table_structure_options, GraniteVisionTableStructureOptions)
+    assert isinstance(options.table_structure_options, TableStructureOptions)
+    assert options.table_structure_options.mode is TableFormerMode.ACCURATE
+    assert options.table_structure_options.do_cell_matching is True
     assert options.accelerator_options.num_threads == 2
     assert options.generate_page_images is False
 
 
-def test_build_converter_can_select_tableformer() -> None:
-    options = build_converter(table=TableStructure.ACCURATE).format_to_options[InputFormat.PDF].pipeline_options
-    assert isinstance(options.table_structure_options, TableStructureOptions)
-    assert options.table_structure_options.mode is TableFormerMode.ACCURATE
-    assert options.table_structure_options.do_cell_matching is True
+def test_build_converter_can_select_granite_vision() -> None:
+    options = build_converter(table=TableStructure.HIGH).format_to_options[InputFormat.PDF].pipeline_options
+    assert isinstance(options.table_structure_options, GraniteVisionTableStructureOptions)

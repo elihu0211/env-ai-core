@@ -14,8 +14,8 @@
 | `render_pages` | PDF 逐頁渲染成 BGR 影像，供 `read_cells` | `form` |
 | `DocumentReader.read` | 整份 PDF 逐頁回 `PageReading` | `docling`，另裝完整的 `docling` |
 | `PageLayout` 與其框 | 一頁的閱讀順序、區塊框、表格格子框、辨字結果 | 無 |
-| `TableStructure` | 表格結構。預設 `HIGH`（granite-vision，只認表）；`ACCURATE` 是 TableFormer accurate | 無 |
-| `build_converter` | 一段頁用的 Docling converter：外部外掛、預設高配置表格、CPU | `docling` |
+| `TableStructure` | 表格結構。預設 `ACCURATE`（TableFormer accurate）；`HIGH` 是只認表的 granite-vision，生成長度沒有上限 | 無 |
+| `build_converter` | 一段頁用的 Docling converter：外部外掛、預設 TableFormer accurate、CPU | `docling` |
 | `parse_page_range` | 轉第 *first*～*last* 頁，只交框；沒傳引擎就用 `create_ocr_engine()` | `docling`，另裝完整的 `docling`；預設引擎的 `recognize` 另要 `ocr` |
 | `char_accuracy` | 字元正確率；答案逐行比對，不受讀序影響 | 無 |
 | `field_outcome` | 欄位值分成對、會攔下、未攔下 | 無 |
@@ -48,4 +48,4 @@ for page in reader.read(Path("scan.pdf"), pages=range(1, 4)):
     print(page.low_confidence, page.unread, page.failure)  # 交人工覆核
 ```
 
-`DocumentReader` 逐頁用 `page_has_usable_text` 決定要不要辨字，文字層超量的頁先點陣化。載一次模型、讀多份檔，不可並行呼叫。表格與 `build_converter` 相同，預設 `TableStructure.HIGH`；要 TableFormer 就傳 `table=TableStructure.ACCURATE`。
+`DocumentReader` 逐頁用 `page_has_usable_text` 決定要不要辨字，文字層超量的頁先點陣化。載一次模型、讀多份檔，不可並行呼叫。表格與 `build_converter` 相同，預設 `TableStructure.ACCURATE`；要只認表的 granite-vision 就傳 `table=TableStructure.HIGH`。

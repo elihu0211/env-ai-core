@@ -71,9 +71,9 @@ def test_the_real_converter_holds_the_plugin_options() -> None:
 
     built = document._build_converter()
     assert document._live_ocr_options(built).kind == OCR_KIND
-    assert isinstance(_pipeline(built).table_structure_options, GraniteVisionTableStructureOptions)
-    chosen = _pipeline(document._build_converter(TableStructure.ACCURATE)).table_structure_options
-    assert chosen.mode is TableFormerMode.ACCURATE
+    assert _pipeline(built).table_structure_options.mode is TableFormerMode.ACCURATE
+    chosen = _pipeline(document._build_converter(TableStructure.HIGH)).table_structure_options
+    assert isinstance(chosen, GraniteVisionTableStructureOptions)
 
 
 def test_pages_without_a_usable_text_layer_are_recognized(monkeypatch: pytest.MonkeyPatch, pdf: Path) -> None:
