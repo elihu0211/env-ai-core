@@ -226,3 +226,18 @@ def test_det_box_thresh_reaches_the_detector(
     RapidOcrEngine(config)._load()
     (inner,) = fake.instances
     assert inner.params["Det.box_thresh"] == expected
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"), [(RapidOcrConfig(threads=1), 1.6), (RapidOcrConfig(unclip_ratio=2.0), 2.0)]
+)
+def test_unclip_ratio_reaches_the_detector(
+    monkeypatch: pytest.MonkeyPatch, config: RapidOcrConfig, expected: float
+) -> None:
+    import sys
+
+    fake = _FakeRapidOcrModule()
+    monkeypatch.setitem(sys.modules, "rapidocr", fake)
+    RapidOcrEngine(config)._load()
+    (inner,) = fake.instances
+    assert inner.params["Det.unclip_ratio"] == expected

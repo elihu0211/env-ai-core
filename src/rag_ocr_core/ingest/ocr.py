@@ -154,6 +154,8 @@ class RapidOcrConfig:
     """整頁用 v6 small 的正確率略高；裁下的單格相反（高信心的錯值較多），見 `form.cell_engine`。"""
     det_box_thresh: float = 0.3
     """偵測框信心門檻。比 RapidOCR 預設的 0.5 低，才框得到孤立的數字與表格佔位符號，雜訊增加很少。"""
+    unclip_ratio: float = 1.6
+    """偵測框外擴倍率。沿用 RapidOCR 預設；放大才可能框到更小的字，也更容易併進鄰格。"""
 
     def __post_init__(self) -> None:
         if self.det_model not in _DET_MODELS:
@@ -185,6 +187,7 @@ class RapidOcrEngine:
                     "Det.ocr_version": getattr(OCRVersion, det_version),
                     "Det.model_type": getattr(ModelType, det_size),
                     "Det.box_thresh": cfg.det_box_thresh,
+                    "Det.unclip_ratio": cfg.unclip_ratio,
                     "Rec.ocr_version": OCRVersion.PPOCRV6,
                     "Rec.model_type": ModelType.SMALL,
                     "Global.use_cls": cfg.use_cls,
