@@ -22,9 +22,11 @@ flowchart LR
 
     subgraph Ingest["ingest"]
         direction TB
+        Document["document"]
         DoclingOcr["docling_ocr"]
         Form["form"]
         Ocr["ocr"]
+        Accuracy["accuracy"]
     end
 
     subgraph Pdf["pdf"]
@@ -73,4 +75,4 @@ flowchart LR
 | `rag_ocr_core.common` | `table_chunk_format` | 無 | 無 |
 | `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store` | `common` | 無 |
 | `rag_ocr_core.pdf` | `box`、`glyph_text`、`line_grouping`、`line_runs`、`text_layer`、`glyphs`、`rasterize`、`page_furniture` | `common` | `pdf` extra；前四個模組除外 |
-| `rag_ocr_core.ingest` | `ocr`、`form`、`docling_ocr` | `common`、`pdf` | 見 [依賴](packaging.md) |
+| `rag_ocr_core.ingest` | `ocr`、`document`、`form`、`docling_ocr`、`accuracy` | `common`、`pdf` | 見 [依賴](packaging.md) |

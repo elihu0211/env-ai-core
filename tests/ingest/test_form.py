@@ -1,12 +1,14 @@
 """固定版面表單的逐格辨識。影像是合成圖形，辨字用替身，不載入模型。"""
 
+from pathlib import Path
 from typing import Any
 
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
-from rag_ocr_core.ingest.form import AlignmentError, Cell, _read_cell, cell_engine, read_cells
+from rag_ocr_core.ingest.form import AlignmentError, Cell, _read_cell, cell_engine, read_cells, render_pages
 from rag_ocr_core.ingest.ocr import OcrPage, RapidOcrEngine
 
 AREA = Cell("area", 1, (100, 600, 340, 660))
@@ -130,3 +132,15 @@ def test_cell_engine_keeps_low_score_lines() -> None:
     assert (engine.config.non_han_min_score, engine.config.banned_chars) == (0.0, "x")
     assert engine.config.det_model == "ppocrv5_mobile"
     assert cell_engine(det_model="ppocrv6_small").config.det_model == "ppocrv6_small"
+
+
+def test_render_pages_returns_one_bgr_image_per_page(tmp_path: Path) -> None:
+    pdf = tmp_path / "red.pdf"
+    red = Image.new("RGB", (72, 36), (255, 0, 0))
+    red.save(pdf, save_all=True, append_images=[red])  # 72 dpi：頁面 72×36 pt
+
+    pages = render_pages(pdf, dpi=144)
+
+    assert [page.shape for page in pages] == [(72, 144, 3), (72, 144, 3)]
+    blue, green, red_channel = pages[0][36, 72].tolist()
+    assert (blue < 20, green < 20, red_channel > 235) == (True, True, True)

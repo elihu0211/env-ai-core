@@ -1,15 +1,17 @@
 """固定版面表單：掃描頁對齊空白表，逐格裁下辨字。
 
-整頁辨完再分配會把相鄰窄格併成一框，所以一格一格辨。影像是 BGR 陣列，PDF 渲染由呼叫端做；每格是什麼欄位、
-值怎麼清洗也由呼叫端決定。需要 ``form`` extra。
+整頁辨完再分配會把相鄰窄格併成一框，所以一格一格辨。影像是 BGR 陣列（PDF 用 `render_pages` 轉）；每格是什麼欄位、
+值怎麼清洗由呼叫端決定。需要 ``form`` extra。
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import cv2
 import numpy as np
+import pypdfium2 as pdfium
 
 from rag_ocr_core.ingest.ocr import OcrEngine, RapidOcrConfig, create_ocr_engine
 
@@ -49,6 +51,16 @@ class CellText:
     """各行信心的最低值。"""
     quad: Quad
     """這一格在掃描頁上的四點框（像素），供覆核時對照原圖。"""
+
+
+def render_pages(source: Path, *, dpi: int) -> list[Any]:
+    """PDF 逐頁渲染成 BGR 影像。掃描檔與空白表要用同一個 *dpi*，`Cell.box` 才對得上。"""
+    document = pdfium.PdfDocument(source)
+    try:
+        # pdfium 的原生位元序就是 BGR；複製一份，影像才不會指向釋放掉的點陣緩衝區
+        return [page.render(scale=dpi / 72).to_numpy().copy() for page in document]
+    finally:
+        document.close()
 
 
 def cell_engine(**config: Any) -> OcrEngine:
