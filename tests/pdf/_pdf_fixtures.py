@@ -62,30 +62,6 @@ def _append_image_page(pdf: pdfium.PdfDocument) -> None:
     page.gen_content()
 
 
-def mixed_scan_pdf() -> bytes:
-    """前頁有字、後頁是沒有文字的影像頁。中間空白頁本身不該觸發辨字。"""
-    pdf = pdfium.PdfDocument.new()
-    _append_text_page(pdf)
-    pdf.new_page(200, 200)
-    _append_image_page(pdf)
-    try:
-        return _save(pdf)
-    finally:
-        pdf.close()
-
-
-def trailing_blank_pdf() -> bytes:
-    """有文字層的 PDF，最後一頁是沒有影像的空白頁。"""
-    pdf = pdfium.PdfDocument.new()
-    _append_text_page(pdf)
-    _append_text_page(pdf)
-    pdf.new_page(200, 200)
-    try:
-        return _save(pdf)
-    finally:
-        pdf.close()
-
-
 def middle_scan_pdf() -> bytes:
     """五頁：第 2 頁是影像，其餘有字。前、中、後三頁取樣都有字。"""
     pdf = pdfium.PdfDocument.new()
@@ -94,22 +70,6 @@ def middle_scan_pdf() -> bytes:
     _append_text_page(pdf)
     _append_text_page(pdf)
     _append_text_page(pdf)
-    try:
-        return _save(pdf)
-    finally:
-        pdf.close()
-
-
-def text_with_image_pdf() -> bytes:
-    """有字的頁同時含影像。可用文字不因影像改走辨字。"""
-    pdf = pdfium.PdfDocument.new()
-    _append_text_page(pdf)
-    page = pdf[0]
-    bitmap = pdfium.PdfBitmap.new_native(2, 2, pdfium_c.FPDFBitmap_BGR)
-    image = pdfium.PdfImage.new(pdf)
-    image.set_bitmap(bitmap)
-    page.insert_obj(image)
-    page.gen_content()
     try:
         return _save(pdf)
     finally:
@@ -192,31 +152,6 @@ def cid_pdf() -> bytes:
 
 def half_garbled_pdf() -> bytes:
     return unicode_text_pdf("\ue000\ue000\ufffd\u0080\u0378" + "文" * 5)
-
-
-def mostly_usable_pdf() -> bytes:
-    return unicode_text_pdf("\ue000" * 4 + "文" * 6)
-
-
-def form_xobject_pdf() -> bytes:
-    """第 1 頁有字、第 2 頁無字且含 Form XObject（驗證 _has_image 巡覽表單物件不崩潰）。"""
-    text_stream = b"BT /F1 24 Tf 20 100 Td (Hello PDF) Tj ET"
-    do_stream = b"/Fm1 Do"
-    form_stream = b"0 0 m 50 50 l S"
-    objs = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 5 0 R "
-        b"/Resources << /Font << /F1 6 0 R >> >> >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 7 0 R "
-        b"/Resources << /XObject << /Fm1 8 0 R >> >> >>",
-        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(text_stream), text_stream),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(do_stream), do_stream),
-        b"<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Length %d >>\nstream\n%s\nendstream"
-        % (len(form_stream), form_stream),
-    ]
-    return _assemble(objs)
 
 
 def lines_pdf(

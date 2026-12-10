@@ -97,7 +97,7 @@ async def test_timeout_returns_none() -> None:
 
 
 async def test_programming_errors_are_not_swallowed() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="bug"):
         await rerank_fail_open(
             _Rerank(raises=ValueError("bug")).rerank, "q", ["a"], timeout_s=1.0, on_unavailable=print
         )

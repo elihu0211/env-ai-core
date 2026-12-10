@@ -9,7 +9,7 @@
 | `create_ocr_engine` | 預設 `kind="rapidocr"` | `ocr`（呼叫 `recognize` 時） |
 | `BanCharsDecoder` | 可選；禁字由呼叫端傳入 | `ocr` |
 | `keep_line` | 含漢字的行保留；非漢字行要達到信心門檻（預設 0.6） | 無 |
-| `align` | 掃描頁對空白表；相符特徵點少於 `MIN_MATCHES`（30）拋 `AlignmentError` | `form` |
-| `read_cell`、`read_cells` | 一格一格辨；格子置中墊到 `CANVAS`（736 px） | `form` |
+| `align` | 掃描頁對空白表；相符特徵點少於 30 拋 `AlignmentError` | `form` |
+| `read_cells` | 一格一格辨；格子置中墊到 736 px | `form` |
 
 `Cell.name` 的語意與值的清洗在呼叫端。`form` 直接 import `cv2`。

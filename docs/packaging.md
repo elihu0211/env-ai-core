@@ -11,11 +11,11 @@
 
 | extra | 解鎖 | 套件 |
 |---|---|---|
-| （基底） | `common`、`rag`、`pdf.text_geometry`、`pdf.line_geometry`、`ingest.ocr` 的型別與工廠 | `pydantic` |
+| （基底） | `common`、`rag`、`pdf.box`、`pdf.glyph_text`、`pdf.line_grouping`、`pdf.line_runs`、`ingest.ocr` 的型別與工廠 | `pydantic` |
 | `pdf` | 其餘 `pdf` 模組 | `pypdfium2`、`pillow` |
 | `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime` |
 | `form` | `ingest.form` | `ocr`、`numpy`、`opencv-python-headless` |
-| `docling` | `plugin_classes` 裡的外掛類別 | `ocr`、`docling-slim`（不含 `torch`） |
+| `docling` | Docling 外掛類別 | `ocr`、`docling-slim`（不含 `torch`） |
 | `ingest` | `ocr`、`form`、`docling` | 上面三個 extra |
 
 版面與表格模型用的完整 `docling`，以及 `torch` 的 index，由呼叫端宣告。

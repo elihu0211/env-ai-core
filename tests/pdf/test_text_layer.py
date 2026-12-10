@@ -1,6 +1,5 @@
-"""pdf_has_no_text_layer：影像 PDF（無文字層）與有文字層 PDF 的判定。"""
+"""page_has_usable_text／text_layer_overloaded：哪一頁的文字層可以直接用、哪一頁要辨字。"""
 
-import io
 import unicodedata
 
 import pypdfium2 as pdfium
@@ -10,110 +9,33 @@ from _pdf_fixtures import (
     cid_pdf,
     digits_pdf,
     english_pdf,
-    form_xobject_pdf,
     half_garbled_pdf,
-    middle_scan_pdf,
-    mixed_scan_pdf,
-    mostly_usable_pdf,
     punctuation_pdf,
     text_pdf,
-    text_with_image_pdf,
-    trailing_blank_pdf,
 )
 
-from rag_ocr_core.pdf.text_layer import page_has_usable_text, pdf_has_no_text_layer
+from rag_ocr_core.pdf.text_layer import page_has_usable_text
 
 
-def test_blank_pages_are_image_only() -> None:
-    assert pdf_has_no_text_layer(blank_page_pdf(pages=5)) is True
+def _usable_pages(data: bytes) -> list[bool]:
+    with pdfium.PdfDocument(data) as pdf:
+        return [page_has_usable_text(pdf[index]) for index in range(len(pdf))]
 
 
-def test_pdf_with_text_is_not_image_only() -> None:
-    assert pdf_has_no_text_layer(text_pdf()) is False
-
-
-def test_mixed_scan_is_routed_to_ocr() -> None:
-    assert pdf_has_no_text_layer(mixed_scan_pdf()) is True
-
-
-def test_trailing_blank_page_stays_plain_text() -> None:
-    assert pdf_has_no_text_layer(trailing_blank_pdf()) is False
-
-
-def test_form_xobject_page_does_not_crash_image_probe() -> None:
-    assert pdf_has_no_text_layer(form_xobject_pdf()) is False
-
-
-def test_middle_page_scan_is_routed_to_ocr() -> None:
-    assert pdf_has_no_text_layer(middle_scan_pdf()) is True
-
-
-def test_usable_text_with_image_stays_plain_text() -> None:
-    assert pdf_has_no_text_layer(text_with_image_pdf()) is False
-
-
-def test_half_garbled_text_is_routed_to_ocr() -> None:
-    assert pdf_has_no_text_layer(half_garbled_pdf()) is True
-
-
-def test_cid_placeholder_is_routed_to_ocr() -> None:
-    assert pdf_has_no_text_layer(cid_pdf()) is True
-
-
-def test_punctuation_page_is_routed_to_ocr() -> None:
-    assert pdf_has_no_text_layer(punctuation_pdf()) is True
-
-
-def test_mostly_usable_text_stays_plain_text() -> None:
-    assert pdf_has_no_text_layer(mostly_usable_pdf()) is False
-
-
-def test_english_and_digits_stay_plain_text() -> None:
-    assert pdf_has_no_text_layer(english_pdf()) is False
-    assert pdf_has_no_text_layer(digits_pdf()) is False
-
-
-def test_unreadable_pdf_raises_for_caller_to_degrade() -> None:
-    with pytest.raises(pdfium.PdfiumError):
-        pdf_has_no_text_layer(b"%PDF-1.4 not really a pdf")
-
-
-def test_accepts_a_file_path(tmp_path) -> None:
-    path = tmp_path / "scan.pdf"
-    path.write_bytes(blank_page_pdf())
-    assert pdf_has_no_text_layer(path) is True
-
-
-class _NoWholeRead(io.BytesIO):
-    """整份讀取（read() 不帶大小）直接失敗：釘住「大檔不整份載入記憶體」。"""
-
-    def read(self, size: int | None = -1) -> bytes:
-        if size is None or size < 0:
-            raise AssertionError("不可整份讀進記憶體")
-        return super().read(size)
-
-
-def test_stream_source_is_never_read_whole():
-    assert pdf_has_no_text_layer(_NoWholeRead(blank_page_pdf(pages=5))) is True
-    assert pdf_has_no_text_layer(_NoWholeRead(text_pdf())) is False
-    assert pdf_has_no_text_layer(_NoWholeRead(mixed_scan_pdf())) is True
-    assert pdf_has_no_text_layer(_NoWholeRead(trailing_blank_pdf())) is False
-    assert pdf_has_no_text_layer(_NoWholeRead(middle_scan_pdf())) is True
-
-
-def test_stream_and_bytes_agree():
-    samples = (
-        blank_page_pdf(pages=2),
-        text_pdf(),
-        mixed_scan_pdf(),
-        trailing_blank_pdf(),
-        middle_scan_pdf(),
-        text_with_image_pdf(),
-        half_garbled_pdf(),
-        punctuation_pdf(),
-    )
-    for data in samples:
-        assert pdf_has_no_text_layer(io.BytesIO(data)) == pdf_has_no_text_layer(data)
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (blank_page_pdf(pages=2), [False, False]),
+        (text_pdf(), [True]),
+        (digits_pdf(), [True]),
+        (english_pdf(), [True]),
+        (half_garbled_pdf(), [False]),
+        (cid_pdf(), [False]),
+        (punctuation_pdf(), [False]),
+    ],
+)
+def test_each_page_is_judged_by_its_own_text(data: bytes, expected: list[bool]) -> None:
+    assert _usable_pages(data) == expected
 
 
 # 字型 ToUnicode 對錯到與預期用字無關的合法 Unicode（緬甸文、僧伽羅文、泰文、阿拉伯文…）：合成的亂碼文字層頁
@@ -155,7 +77,6 @@ _USABLE_PAGES = [
 def test_text_layer_mapped_to_unrelated_scripts_needs_ocr(text: str) -> None:
     from _pdf_fixtures import unicode_text_pdf
 
-    assert pdf_has_no_text_layer(unicode_text_pdf(text)) is True
     assert page_has_usable_text(pdfium.PdfDocument(unicode_text_pdf(text))[0]) is False
 
 
@@ -163,7 +84,6 @@ def test_text_layer_mapped_to_unrelated_scripts_needs_ocr(text: str) -> None:
 def test_corpus_text_layer_stays_usable(text: str) -> None:
     from _pdf_fixtures import unicode_text_pdf
 
-    assert pdf_has_no_text_layer(unicode_text_pdf(text)) is False
     assert page_has_usable_text(pdfium.PdfDocument(unicode_text_pdf(text))[0]) is True
 
 

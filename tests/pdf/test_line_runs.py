@@ -5,9 +5,11 @@ import pypdfium2 as pdfium
 import pytest
 from _pdf_fixtures import lines_pdf
 
+from rag_ocr_core.pdf.box import Box
+from rag_ocr_core.pdf.box import intersects as boxes_intersect
+from rag_ocr_core.pdf.glyph_text import Glyph, GlyphText
 from rag_ocr_core.pdf.glyphs import text_layer_glyphs
-from rag_ocr_core.pdf.line_geometry import line_runs, region_run, sentence_rects, shift_runs
-from rag_ocr_core.pdf.text_geometry import Box, Glyph, GlyphText, boxes_intersect
+from rag_ocr_core.pdf.line_runs import line_runs, region_run, sentence_rects, shift_runs
 
 
 def _glyph(left: float, bottom: float, right: float, top: float, *, page: int = 1, line: Box | None = None) -> Glyph:

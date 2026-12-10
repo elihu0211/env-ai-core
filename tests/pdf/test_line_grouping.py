@@ -1,14 +1,15 @@
-"""逐字幾何：GlyphText 的組合、依行合併矩形、避開段外的字。"""
+"""GlyphText 的組合、依行分組的矩形、避開段外的字。"""
 
 import pytest
 
-from rag_ocr_core.pdf.text_geometry import (
-    Box,
-    Glyph,
-    GlyphText,
-    boxes_intersect,
-    line_rects,
-)
+from rag_ocr_core.pdf.box import Box
+from rag_ocr_core.pdf.box import intersects as boxes_intersect
+from rag_ocr_core.pdf.glyph_text import Glyph, GlyphText
+from rag_ocr_core.pdf.line_grouping import line_groups
+
+
+def line_rects(glyphs: list[Glyph], obstacles: list[Box] | tuple[Box, ...] = (), **kwargs: object) -> list[Box]:
+    return [rect for _, rect in line_groups(glyphs, obstacles, **kwargs)]  # type: ignore[arg-type]
 
 
 def _glyph(left: float, bottom: float, right: float, top: float, *, page: int = 1, line: Box | None = None) -> Glyph:

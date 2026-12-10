@@ -1,14 +1,12 @@
-"""PDF 每頁的逐字序列與字框：文字層頁取 pdfium 的字框，掃描頁換算 RapidOCR 的單字框。
+"""PDF 每頁的逐字序列：文字層頁取 pdfium 的字框，掃描頁換算 RapidOCR 的單字框。
 
-解析流程的切片文字由這裡的字串成（`text_geometry.GlyphText`）：版面元素、表格的每一格各以
-`glyphs_in_region` 取框內的字，所以切片裡每個字都帶著它在原檔的位置，句子的反白矩形直接由字框合併，
-不必在顯示時拿句子比對 PDF 文字。
+切片文字由這裡的 `GlyphText` 串成：版面元素與表格的每一格以 `partition_glyphs` 分走框內的字，
+所以切片裡每個字都帶著它在原檔的位置。需要 ``pdf`` extra。
 
-- 文字層：pypdfium2 `PdfTextPage` 逐字取 unicode 與緊框（`get_charbox`）。pdfium 的字框本來就在頁面使用者空間，
-  不受 crop box 與 ``/Rotate`` 影響（2026-10-29 以四種旋轉、偏移 crop box 實測）。不用 PyMuPDF：AGPL。
-- 掃描頁：RapidOCR ``return_word_box=True, return_single_char_box=True`` 的 ``word_results``（3.10：逐行、每字一個
-  四點框，影像像素）。像素先依渲染倍率換成顯示座標（pt、左上原點、已套旋轉），再由 `PageFrame` 換回使用者空間。
-- 表格：Docling 給每一格的框；對該格的框做 `glyphs_in_region`，數字引用就只標到那一格。
+- 文字層：pypdfium2 逐字取 unicode 與字框，本來就在頁面使用者空間，不受 crop box 與 ``/Rotate`` 影響。
+  不用 PyMuPDF（AGPL）。
+- 掃描頁：RapidOCR 開 ``return_word_box`` 與 ``return_single_char_box`` 取每字四點框（影像像素），
+  依渲染倍率換成顯示座標（pt、左上原點、已套旋轉），再由 `PageFrame` 換回使用者空間。
 """
 
 from collections.abc import Sequence
@@ -18,19 +16,8 @@ from typing import Self
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from rag_ocr_core.pdf.text_geometry import Box, Glyph, GlyphText
-
-__all__ = [
-    "OcrWord",
-    "PageFrame",
-    "glyphs_in_region",
-    "ocr_glyphs",
-    "partition_glyphs",
-    "text_layer_glyphs",
-]
-
-type OcrWord = tuple[str, float, Sequence[Sequence[float]]]
-"""RapidOCR ``word_results`` 的一個元素：(文字, 信心, 四點框 [[x, y] × 4]，影像像素、左上原點)。"""
+from rag_ocr_core.pdf.box import Box, area, contains_center, union
+from rag_ocr_core.pdf.glyph_text import Glyph, GlyphText, OcrWord
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,9 +30,14 @@ class PageFrame:
     box: Box
     rotation: int
 
+    def __post_init__(self) -> None:
+        if self.rotation not in (0, 90, 180, 270):
+            raise ValueError(f"/Rotate 必須是 0、90、180 或 270：{self.rotation}")
+
     @classmethod
     def of(cls, page: pdfium.PdfPage) -> Self:
-        return cls(tuple(float(v) for v in page.get_bbox()), page.get_rotation() % 360)  # type: ignore[arg-type]
+        left, bottom, right, top = (float(value) for value in page.get_bbox())
+        return cls((left, bottom, right, top), page.get_rotation() % 360)
 
     @property
     def display_size(self) -> tuple[float, float]:
@@ -62,9 +54,8 @@ class PageFrame:
                 return x0 + v, y0 + u
             case 180:
                 return x1 - u, y0 + v
-            case 270:
+            case _:
                 return x1 - v, y1 - u
-        raise ValueError(f"/Rotate 必須是 90 的倍數：{self.rotation}")
 
     def to_user_box(self, left: float, top: float, right: float, bottom: float) -> Box:
         """顯示座標的框（左上原點）→ 使用者空間的框。"""
@@ -90,7 +81,7 @@ class PageFrame:
 
 
 def _charbox(textpage: pdfium.PdfTextPage, index: int, *, loose: bool) -> Box | None:
-    """有面積的字框；pdfium 取不到（``PdfiumError``）或零面積時回 None。"""
+    """有面積的字框；pdfium 取不到或零面積時回 None。"""
     try:
         left, bottom, right, top = textpage.get_charbox(index, loose=loose)
     except pdfium.PdfiumError:
@@ -107,24 +98,20 @@ _SURROGATE_END = 0xE000
 
 
 def _text_glyph(textpage: pdfium.PdfTextPage, index: int, span: int, char: str, page_no: int) -> Glyph | None:
-    """字框：代理對的兩半各有一個框時取聯集。"""
+    """一個字的字框；代理對的兩半各有一個框，取聯集。空白與 pdfium 自己補的字元沒有字框。"""
     if char.isspace() or pdfium_c.FPDFText_IsGenerated(textpage.raw, index) == 1:
         return None
     boxes = [box for i in range(index, index + span) if (box := _charbox(textpage, i, loose=False)) is not None]
     if not boxes:
         return None
     loose = [box for i in range(index, index + span) if (box := _charbox(textpage, i, loose=True)) is not None]
-    return Glyph(page_no, _union_boxes(boxes), _union_boxes(loose or boxes))
-
-
-def _union_boxes(boxes: Sequence[Box]) -> Box:
-    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return Glyph(page_no, union(boxes), union(loose or boxes))
 
 
 def text_layer_glyphs(page: pdfium.PdfPage, page_no: int) -> GlyphText:
     """這一頁文字層的完整逐字序列。
 
-    pdfium 自己補的空白與換行（``FPDFText_IsGenerated``）、空白字元與零面積的框都沒有字框；unicode 為 0 的字略過。
+    空白、pdfium 補的換行（``FPDFText_IsGenerated``）與零面積的字沒有字框；unicode 為 0 的字略過。
     """
     textpage = page.get_textpage()
     try:
@@ -220,52 +207,26 @@ def ocr_glyphs(
     return GlyphText.join("\n", lines)
 
 
-def _center_in(box: Box, region: Box) -> bool:
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return region[0] <= cx <= region[2] and region[1] <= cy <= region[3]
-
-
-def glyphs_in_region(text: GlyphText, page_no: int, region: Box) -> GlyphText:
-    """*text* 中字框中心落在 *region*（使用者空間）內的字，保持原順序。
-
-    沒有字框的字（空白、換行）只在前後最近的有框字都入選時保留，所以框內的字間空白與換行還在、框外的不會混進來。
-    組切片時同一頁有好幾個區塊要用 `partition_glyphs`，免得區塊重疊時同一個字被取兩次。
-    """
-    owner = [0 if g is not None and g.page == page_no and _center_in(g.box, region) else None for g in text.glyphs]
-    return _split_by_owner(text, owner, 1)[0]
-
-
-def _box_area(box: Box) -> float:
-    return (box[2] - box[0]) * (box[3] - box[1])
-
-
 def partition_glyphs(text: GlyphText, page_no: int, regions: Sequence[Box]) -> list[GlyphText]:
-    """把一頁的字分給 *regions*（使用者空間，例如這一頁所有版面元素與表格的每一格），每個字至多歸一個區塊。
+    """把 *page_no* 頁的字分給 *regions*（版面元素、表格的每一格），每個字至多歸一個區塊，保持原順序。
 
-    字中心落在好幾個區塊裡時歸給面積最小的那個（最具體的那一格；同面積取先列的）。Docling 的格子框常互相重疊，
-    逐一 `glyphs_in_region` 會讓同一個字進兩格，切片文字就多出一個字，矩形內的字也跟著對不上（實測
-    表格的字有 1%～67% 落在不止一格）。每個區塊內的字照頁內順序；框內的空白與換行同 `glyphs_in_region`。
+    以字中心判定；落在多個區塊時歸面積最小的那個（最具體的一格，同面積取先列的）。版面模型給的格子框常互相重疊，
+    逐區塊各自取字會讓同一個字進兩格。沒有字框的字（空白、換行）只在前後最近的有框字屬於同一區塊時跟著它。
     """
-    by_area = sorted(enumerate(regions), key=lambda item: (_box_area(item[1]), item[0]))
+    by_area = sorted(enumerate(regions), key=lambda item: (area(item[1]), item[0]))
     owner: list[int | None] = [None] * len(text.glyphs)
     for index, glyph in enumerate(text.glyphs):
         if glyph is None or glyph.page != page_no:
             continue
-        # 判準同 `_center_in`；字×區塊可達百萬次，字中心只算一次、不逐次呼叫函式。
-        cx, cy = (glyph.box[0] + glyph.box[2]) / 2, (glyph.box[1] + glyph.box[3]) / 2
-        for region_index, (left, bottom, right, top) in by_area:
-            if left <= cx <= right and bottom <= cy <= top:
-                owner[index] = region_index
+        for region_no, region in by_area:
+            if contains_center(region, glyph.box):
+                owner[index] = region_no
                 break
     return _split_by_owner(text, owner, len(regions))
 
 
 def _split_by_owner(text: GlyphText, owner: Sequence[int | None], count: int) -> list[GlyphText]:
-    """依 *owner*（每個字歸第幾份，不歸任何一份為 None）一趟分成 *count* 份，各自保持原順序。
-
-    沒有字框的字（空白、換行）只在前後最近的有框字屬於同一份時跟著那一份。區塊數可達數百（表格的每一格），
-    所以不能每一份各掃一次整頁。
-    """
+    """依 *owner*（每個字歸第幾份）一趟分成 *count* 份；區塊可達數百，不能每份各掃一次整頁。"""
     picked: list[list[int]] = [[] for _ in range(count)]
     previous: int | None = None
     pending: list[int] = []
@@ -279,4 +240,4 @@ def _split_by_owner(text: GlyphText, owner: Sequence[int | None], count: int) ->
             picked[part].append(index)
         previous = part
         pending = []
-    return [GlyphText("".join(text.text[i] for i in p), tuple(text.glyphs[i] for i in p)) for p in picked]
+    return [text.select(indices) for indices in picked]
