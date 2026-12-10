@@ -195,7 +195,7 @@ def test_rapidocr_settings_go_through_native_params(monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.parametrize(
     ("det_model", "expected"),
-    [(None, ("v5", "mobile")), ("ppocrv5_mobile", ("v5", "mobile")), ("ppocrv6_small", ("v6", "small"))],
+    [(None, ("v6", "small")), ("ppocrv5_mobile", ("v5", "mobile")), ("ppocrv6_small", ("v6", "small"))],
 )
 def test_det_model_selects_the_detector_only(
     monkeypatch: pytest.MonkeyPatch, det_model: str | None, expected: tuple[str, str]
@@ -214,3 +214,59 @@ def test_det_model_selects_the_detector_only(
 def test_unknown_det_model_is_rejected_before_loading() -> None:
     with pytest.raises(ValueError, match="unknown det_model"):
         RapidOcrConfig(det_model="ppocrv9")
+
+
+def _line(left: float, top: float, right: float, bottom: float) -> list[list[float]]:
+    return [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+class _Image:
+    shape = (1000, 1000, 3)
+
+
+def _recognize(*lines: tuple[str, list[list[float]]]) -> OcrPage:
+    """用替身引擎回傳指定順序的行；分數用位置區分，核對各序列有沒有一起換位。"""
+    from types import SimpleNamespace
+
+    out = SimpleNamespace(
+        txts=[text for text, _ in lines],
+        scores=[0.9 + i / 100 for i in range(len(lines))],
+        word_results=[((text, 0.9, box),) for text, box in lines],
+        boxes=[box for _, box in lines],
+    )
+    engine = RapidOcrEngine()
+    engine._engine = lambda *_args, **_kwargs: out
+    return engine.recognize(_Image())
+
+
+def test_overlapping_boxes_on_one_row_are_read_left_to_right() -> None:
+    page = _recognize(("乙", _line(35, 0, 170, 70)), ("甲", _line(20, 22, 52, 60)), ("丙", _line(0, 200, 90, 240)))
+
+    assert page.texts == ("甲", "乙", "丙")
+    assert page.scores == (0.91, 0.9, 0.92)
+    assert [words[0][0] for words in page.word_results] == ["甲", "乙", "丙"]
+    assert [box[0][0] for box in page.line_boxes] == [20, 35, 0]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [_line(0, 5, 90, 45), _line(0, 60, 150, 100)],
+    ids=["同一列但不重疊", "重疊但在下一列"],
+)
+def test_other_lines_keep_the_detector_order(second: list[list[float]]) -> None:
+    assert _recognize(("先", _line(100, 0, 200, 40)), ("後", second)).texts == ("先", "後")
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"), [(RapidOcrConfig(threads=1), 0.3), (RapidOcrConfig(det_box_thresh=0.5), 0.5)]
+)
+def test_det_box_thresh_reaches_the_detector(
+    monkeypatch: pytest.MonkeyPatch, config: RapidOcrConfig, expected: float
+) -> None:
+    import sys
+
+    fake = _FakeRapidOcrModule()
+    monkeypatch.setitem(sys.modules, "rapidocr", fake)
+    RapidOcrEngine(config)._load()
+    (inner,) = fake.instances
+    assert inner.params["Det.box_thresh"] == expected

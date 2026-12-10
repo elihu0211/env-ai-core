@@ -28,7 +28,7 @@ from rag_ocr_core.ingest.ocr import OcrEngine, OcrPage
 
 OCR_SCALE = 3
 """渲染倍率（216 dpi），即 zoom 3。"""
-OCR_KIND = "envai_ocr"
+OCR_KIND = "rag_ocr"
 
 
 @dataclass
@@ -110,7 +110,7 @@ def plugin_classes() -> tuple[type, type]:
     from docling.utils.profiling import TimeRecorder
     from pydantic import Field, PrivateAttr
 
-    class EnvaiOcrOptions(OcrOptions):
+    class RagOcrOptions(OcrOptions):
         kind: ClassVar[str] = OCR_KIND
         canonicalize_lang: ClassVar[bool] = False
         lang: list[str] = Field(default_factory=list)
@@ -118,7 +118,7 @@ def plugin_classes() -> tuple[type, type]:
         scale: float = OCR_SCALE
         _job: Any = PrivateAttr(default=None)
 
-    class EnvaiOcrModel(BaseOcrModel):
+    class RagOcrModel(BaseOcrModel):
         multiple_languages: ClassVar[bool] = False
 
         def supported_ocr_languages(self) -> OcrLanguageSupport:
@@ -150,9 +150,9 @@ def plugin_classes() -> tuple[type, type]:
 
         @classmethod
         def get_options_type(cls) -> type[OcrOptions]:
-            return EnvaiOcrOptions
+            return RagOcrOptions
 
-    return EnvaiOcrOptions, EnvaiOcrModel
+    return RagOcrOptions, RagOcrModel
 
 
 def ocr_options() -> Any:

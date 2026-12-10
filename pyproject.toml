@@ -1,6 +1,6 @@
 [project]
 name = "rag-ocr-core"
-version = "0.11.0"
+version = "0.12.0"
 description = "檢索融合與收斂、PDF 文字幾何、整頁辨字、Docling OCR 外掛。"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -43,7 +43,7 @@ ingest = [
 
 # Docling 只在 allow_external_plugins=True 時 import 外部外掛。
 [project.entry-points.docling]
-envai_ocr = "rag_ocr_core.ingest.docling_ocr"
+rag_ocr = "rag_ocr_core.ingest.docling_ocr"
 
 [dependency-groups]
 dev = [
