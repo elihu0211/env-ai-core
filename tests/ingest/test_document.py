@@ -9,6 +9,7 @@ import pytest
 from docling.datamodel.base_models import InputFormat
 
 from rag_ocr_core.ingest import document
+from rag_ocr_core.ingest.docling_layout import TableStructure
 from rag_ocr_core.ingest.docling_ocr import OCR_KIND
 from rag_ocr_core.ingest.document import DocumentReader, LowConfidenceLine, UnreadRegion
 
@@ -57,12 +58,22 @@ def pdf(tmp_path: Path) -> Path:
 
 
 def reader_with(monkeypatch: pytest.MonkeyPatch, converter: Converter) -> DocumentReader:
-    monkeypatch.setattr(document, "_build_converter", lambda: converter)
+    monkeypatch.setattr(document, "_build_converter", lambda *_args, **_kwargs: converter)
     return DocumentReader(engine=SimpleNamespace(recognize=lambda image: None), min_score=0.8)
 
 
+def _pipeline(converter: Any) -> Any:
+    return converter.format_to_options[InputFormat.PDF].pipeline_options
+
+
 def test_the_real_converter_holds_the_plugin_options() -> None:
-    assert document._live_ocr_options(document._build_converter()).kind == OCR_KIND
+    from docling.datamodel.pipeline_options import GraniteVisionTableStructureOptions, TableFormerMode
+
+    built = document._build_converter()
+    assert document._live_ocr_options(built).kind == OCR_KIND
+    assert isinstance(_pipeline(built).table_structure_options, GraniteVisionTableStructureOptions)
+    chosen = _pipeline(document._build_converter(TableStructure.ACCURATE)).table_structure_options
+    assert chosen.mode is TableFormerMode.ACCURATE
 
 
 def test_pages_without_a_usable_text_layer_are_recognized(monkeypatch: pytest.MonkeyPatch, pdf: Path) -> None:
