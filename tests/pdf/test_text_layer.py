@@ -21,7 +21,7 @@ from _pdf_fixtures import (
     trailing_blank_pdf,
 )
 
-from envai_core.pdf.text_layer import page_has_usable_text, pdf_has_no_text_layer
+from rag_ocr_core.pdf.text_layer import page_has_usable_text, pdf_has_no_text_layer
 
 
 def test_blank_pages_are_image_only() -> None:
@@ -227,7 +227,7 @@ def test_path_glyph_rule_needs_both_a_minimum_count_and_more_paths_than_text() -
 def test_text_layer_stuffed_beyond_page_is_not_usable_and_flagged_overloaded() -> None:
     from _pdf_fixtures import overloaded_text_layer_pdf
 
-    from envai_core.pdf.text_layer import _MAX_TEXT_LAYER_CHARS, text_layer_overloaded
+    from rag_ocr_core.pdf.text_layer import _MAX_TEXT_LAYER_CHARS, text_layer_overloaded
 
     page = pdfium.PdfDocument(overloaded_text_layer_pdf(_MAX_TEXT_LAYER_CHARS + 1))[0]
     assert text_layer_overloaded(page) is True
@@ -237,7 +237,7 @@ def test_text_layer_stuffed_beyond_page_is_not_usable_and_flagged_overloaded() -
 def test_text_layer_at_the_limit_is_still_usable() -> None:
     from _pdf_fixtures import overloaded_text_layer_pdf
 
-    from envai_core.pdf.text_layer import _MAX_TEXT_LAYER_CHARS, text_layer_overloaded
+    from rag_ocr_core.pdf.text_layer import _MAX_TEXT_LAYER_CHARS, text_layer_overloaded
 
     page = pdfium.PdfDocument(overloaded_text_layer_pdf(_MAX_TEXT_LAYER_CHARS))[0]
     assert text_layer_overloaded(page) is False

@@ -1,4 +1,4 @@
-from envai_core.common.table_chunk_format import pack_table_rows, table_chunk_text, table_row_text
+from rag_ocr_core.common.table_chunk_format import pack_table_rows, table_chunk_text, table_row_text
 
 
 def test_row_text_joins_non_empty_cells_and_keeps_separator_out_of_cells() -> None:

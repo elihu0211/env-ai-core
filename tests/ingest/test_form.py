@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
-from envai_core.ingest.form import AlignmentError, Cell, cell_engine, read_cell, read_cells
-from envai_core.ingest.ocr import OcrPage, RapidOcrEngine
+from rag_ocr_core.ingest.form import AlignmentError, Cell, cell_engine, read_cell, read_cells
+from rag_ocr_core.ingest.ocr import OcrPage, RapidOcrEngine
 
 AREA = Cell("area", 1, (100, 600, 340, 660))
 

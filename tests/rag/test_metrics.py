@@ -2,7 +2,7 @@
 
 import math
 
-from envai_core.rag.metrics import (
+from rag_ocr_core.rag.metrics import (
     dcg,
     first_relevant_rank,
     hit_at,

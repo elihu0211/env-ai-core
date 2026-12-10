@@ -34,7 +34,7 @@ _DET_MODELS = {"ppocrv5_mobile": ("PPOCRV5", "MOBILE"), "ppocrv6_small": ("PPOCR
 class OcrPage:
     """一張影像的辨字結果；四個行級序列逐行對齊。
 
-    ``word_results`` 為影像像素、左上原點（對齊 ``envai_core.pdf.glyphs.OcrWord``）。
+    ``word_results`` 為影像像素、左上原點（對齊 ``rag_ocr_core.pdf.glyphs.OcrWord``）。
     """
 
     image_size: tuple[int, int]

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-import envai_core.rag
-from envai_core.rag.kb_store import (
+import rag_ocr_core.rag
+from rag_ocr_core.rag.kb_store import (
     KbChunk,
     KbChunkLevel,
     KbDatasetNotFoundError,
@@ -125,7 +125,7 @@ def test_default_collections_are_not_shared_between_instances() -> None:
 
 def test_rag_package_does_not_import_pdf_or_ingest() -> None:
     """分層：`rag` 只能依賴 `common`，不得 import `pdf`／`ingest`（切片的版面座標因此留在消費端）。"""
-    rag_dir = Path(envai_core.rag.__file__).parent
+    rag_dir = Path(rag_ocr_core.rag.__file__).parent
     offenders: list[str] = []
     for path in sorted(rag_dir.rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -136,6 +136,6 @@ def test_rag_package_does_not_import_pdf_or_ingest() -> None:
             else:
                 continue
             offenders += [
-                f"{path.name}: {name}" for name in names if name.startswith(("envai_core.pdf", "envai_core.ingest"))
+                f"{path.name}: {name}" for name in names if name.startswith(("rag_ocr_core.pdf", "rag_ocr_core.ingest"))
             ]
     assert offenders == []

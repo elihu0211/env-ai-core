@@ -13,7 +13,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from envai_core.ingest.ocr import OcrEngine, RapidOcrConfig, create_ocr_engine
+from rag_ocr_core.ingest.ocr import OcrEngine, RapidOcrConfig, create_ocr_engine
 
 type Box = tuple[int, int, int, int]
 type Quad = tuple[tuple[float, float], ...]

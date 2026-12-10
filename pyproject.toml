@@ -1,5 +1,5 @@
 [project]
-name = "envai-core"
+name = "rag-ocr-core"
 version = "0.11.0"
 description = "任何專案可用的 RAG 與 OCR 函式庫：檢索排序、PDF 文字幾何、整頁辨字與 Docling 外掛。"
 readme = "README.md"
@@ -12,38 +12,38 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# envai_core.pdf：text_layer／glyphs／rasterize 用 pypdfium2＋pillow（下限沿用消費端已核對過的版本）。
+# rag_ocr_core.pdf：text_layer／glyphs／rasterize 用 pypdfium2＋pillow（下限沿用消費端已核對過的版本）。
 # 之後搬表格重建時再補 pdfplumber／docutils，版本下限照搬時當下的 CVE 修補版本重新核對，不沿用舊版號。
 pdf = [
     "pypdfium2>=5.12.1",
     "pillow>=13.0.0",  # rasterize 的 render().to_pil()
 ]
-# envai_core.ingest.ocr：RapidOCR（3.10 起附 PP-OCRv6 small 辨識模型）。RapidOcrEngine 固定用 ONNX Runtime 推論，
+# rag_ocr_core.ingest.ocr：RapidOCR（3.10 起附 PP-OCRv6 small 辨識模型）。RapidOcrEngine 固定用 ONNX Runtime 推論，
 # 而 rapidocr 不把任何推論引擎列為依賴，所以 onnxruntime 要自己宣告，否則只裝這個 extra 的引擎載不起來。
 ocr = [
     "rapidocr>=3.10.0",
     "onnxruntime>=1.20",
 ]
-# envai_core.ingest.form：rapidocr 本身就依賴 opencv-python-headless；這裡明列是因為 form 直接 import cv2。
+# rag_ocr_core.ingest.form：rapidocr 本身就依賴 opencv-python-headless；這裡明列是因為 form 直接 import cv2。
 form = [
-    "envai-core[ocr]",
+    "rag-ocr-core[ocr]",
     "numpy>=2",
     "opencv-python-headless>=4.5.1.48",
 ]
-# envai_core.ingest.docling_ocr：只要外掛介面，用 docling-slim（不帶 torch）。
+# rag_ocr_core.ingest.docling_ocr：只要外掛介面，用 docling-slim（不帶 torch）。
 # 版面與表格模型由消費端裝完整的 docling，torch 的來源 index 也由消費端指定。
 docling = [
-    "envai-core[ocr]",
+    "rag-ocr-core[ocr]",
     "docling-slim>=2.144,<3",
 ]
-# 搬 envai_core.ingest 其餘模組（docling_layout／chunker 等）時併進這裡。
+# 搬 rag_ocr_core.ingest 其餘模組（docling_layout／chunker 等）時併進這裡。
 ingest = [
-    "envai-core[docling,form,ocr]",
+    "rag-ocr-core[docling,form,ocr]",
 ]
 
 # Docling 只在 allow_external_plugins=True 時 import 外部外掛。
 [project.entry-points.docling]
-envai_ocr = "envai_core.ingest.docling_ocr"
+envai_ocr = "rag_ocr_core.ingest.docling_ocr"
 
 [dependency-groups]
 dev = [

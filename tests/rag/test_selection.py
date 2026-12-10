@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from envai_core.common.table_chunk_format import is_table_chunk, table_title
-from envai_core.rag.selection import FlattenedTableTwins, dedupe_by_text_overlap, is_table_of_contents_chunk
+from rag_ocr_core.common.table_chunk_format import is_table_chunk, table_title
+from rag_ocr_core.rag.selection import FlattenedTableTwins, dedupe_by_text_overlap, is_table_of_contents_chunk
 
 # ── dedupe_by_text_overlap ──
 

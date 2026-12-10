@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from envai_core.ingest import ocr
-from envai_core.ingest.ocr import (
+from rag_ocr_core.ingest import ocr
+from rag_ocr_core.ingest.ocr import (
     BanCharsDecoder,
     OcrEngine,
     OcrPage,
@@ -127,7 +127,7 @@ def test_ocr_module_respects_layer_boundary_and_lazy_import() -> None:
         elif isinstance(node, ast.ImportFrom) and node.module:
             all_imports.append(node.module)
 
-    assert not any(m.startswith("envai_core.rag") for m in all_imports)
+    assert not any(m.startswith("rag_ocr_core.rag") for m in all_imports)
     assert not any(m.startswith(("rapidocr", "docling")) for m in top_imports)
 
 

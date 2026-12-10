@@ -3,7 +3,7 @@
 from pydantic import BaseModel
 from pydantic.json_schema import SkipJsonSchema
 
-from envai_core.common.omittable import omitted
+from rag_ocr_core.common.omittable import omitted
 
 
 class _Response(BaseModel):

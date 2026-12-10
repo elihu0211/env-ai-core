@@ -1,6 +1,6 @@
 import pytest
 
-from envai_core.rag.fusion import RRF_K, rrf_scores
+from rag_ocr_core.rag.fusion import RRF_K, rrf_scores
 
 
 def test_rank_starts_at_one_and_sums_across_channels() -> None:

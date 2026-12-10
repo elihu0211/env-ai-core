@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from envai_core.common.contract_model import ContractModel
+from rag_ocr_core.common.contract_model import ContractModel
 
 
 class _Response(ContractModel):

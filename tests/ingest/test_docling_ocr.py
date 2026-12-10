@@ -10,8 +10,8 @@ from docling.datamodel.pipeline_options import OcrMode
 from docling.models.factories import get_ocr_factory
 from PIL import Image
 
-from envai_core.ingest.docling_ocr import OCR_KIND, OcrJob, ocr_job, ocr_options, ocr_wanted
-from envai_core.ingest.ocr import OcrPage
+from rag_ocr_core.ingest.docling_ocr import OCR_KIND, OcrJob, ocr_job, ocr_options, ocr_wanted
+from rag_ocr_core.ingest.ocr import OcrPage
 
 QUAD = ((30.0, 60.0), (150.0, 60.0), (150.0, 90.0), (30.0, 90.0))
 

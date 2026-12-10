@@ -18,7 +18,7 @@ from typing import Self
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from envai_core.pdf.text_geometry import Box, Glyph, GlyphText
+from rag_ocr_core.pdf.text_geometry import Box, Glyph, GlyphText
 
 __all__ = [
     "OcrWord",

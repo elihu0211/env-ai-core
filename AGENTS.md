@@ -1,6 +1,6 @@
 # rag-ocr-core — agent guidance
 
-任何專案都能依賴的 RAG 與 OCR 函式庫（發行名稱 `envai-core`）。依賴端以 git tag 鎖版引用。本倉**公開**，不收單一專案的領域知識。
+任何專案都能依賴的 RAG 與 OCR 函式庫。依賴端以 git tag 鎖版引用。本倉**公開**，不收單一專案的領域知識。
 
 ## 依賴方向（沒有工具守門，靠 review）
 

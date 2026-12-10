@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from envai_core.common.cancellation import cancel_and_wait, is_external_cancellation
+from rag_ocr_core.common.cancellation import cancel_and_wait, is_external_cancellation
 
 
 async def test_external_cancel_is_detected() -> None:
