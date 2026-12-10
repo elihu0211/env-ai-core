@@ -64,11 +64,6 @@ flowchart LR
 
     subgraph Common["common"]
         direction TB
-        Contract["contract_model"]
-        Cancel["cancellation"]
-        Schema["schema_cache"]
-        Omit["omittable"]
-        Exc["exc_text"]
         TableFmt["table_chunk_format"]
     end
 
@@ -96,5 +91,5 @@ flowchart LR
 | [檢索](docs/rag.md) | 參考 | 融合、精排、收斂、指標與儲存契約 |
 | [辨字](docs/ingest.md) | 參考 | 整頁辨字與固定版面表單 |
 | [Docling 外掛](docs/docling-ocr.md) | 參考 | entry point `rag_ocr` |
-| [common](docs/common.md) | 參考 | 契約基底、取消、表格切塊 |
+| [common](docs/common.md) | 參考 | 表格切塊格式 |
 | [依賴](docs/packaging.md) | 參考 | 發行名稱、extra 與 git tag |

@@ -1096,14 +1096,12 @@ wheels = [
 name = "rag-ocr-core"
 version = "0.13.0"
 source = { editable = "." }
-dependencies = [
-    { name = "pydantic" },
-]
 
 [package.optional-dependencies]
 docling = [
     { name = "docling-slim" },
     { name = "onnxruntime" },
+    { name = "pydantic" },
     { name = "rapidocr" },
 ]
 form = [
@@ -1117,6 +1115,7 @@ ingest = [
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "opencv-python-headless" },
+    { name = "pydantic" },
     { name = "rapidocr" },
 ]
 ocr = [
@@ -1143,7 +1142,7 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.20" },
     { name = "opencv-python-headless", marker = "extra == 'form'", specifier = ">=4.5.1.48" },
     { name = "pillow", marker = "extra == 'pdf'", specifier = ">=13.0.0" },
-    { name = "pydantic", specifier = ">=2" },
+    { name = "pydantic", marker = "extra == 'docling'", specifier = ">=2" },
     { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=5.12.1" },
     { name = "rag-ocr-core", extras = ["docling", "form", "ocr"], marker = "extra == 'ingest'" },
     { name = "rag-ocr-core", extras = ["ocr"], marker = "extra == 'docling'" },

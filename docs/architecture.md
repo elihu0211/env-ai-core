@@ -50,11 +50,6 @@ flowchart LR
 
     subgraph Common["common"]
         direction TB
-        Contract["contract_model"]
-        Cancel["cancellation"]
-        Schema["schema_cache"]
-        Omit["omittable"]
-        Exc["exc_text"]
         TableFmt["table_chunk_format"]
     end
 
@@ -75,7 +70,7 @@ flowchart LR
 
 | 套件 | 模組 | 可 import | 執行期依賴 |
 |---|---|---|---|
-| `rag_ocr_core.common` | `contract_model`、`cancellation`、`schema_cache`、`omittable`、`exc_text`、`table_chunk_format` | 無 | `pydantic` |
+| `rag_ocr_core.common` | `table_chunk_format` | 無 | 無 |
 | `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store` | `common` | 無 |
 | `rag_ocr_core.pdf` | `box`、`glyph_text`、`line_grouping`、`line_runs`、`text_layer`、`glyphs`、`rasterize`、`page_furniture` | `common` | `pdf` extra；前四個模組除外 |
 | `rag_ocr_core.ingest` | `ocr`、`form`、`docling_ocr` | `common`、`pdf` | 見 [依賴](packaging.md) |
