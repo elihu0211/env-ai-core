@@ -11,7 +11,7 @@
 
 | extra | 解鎖 | 套件 |
 |---|---|---|
-| （基底） | `common`、`rag`、`pdf.box`、`pdf.glyph_text`、`pdf.line_grouping`、`pdf.line_runs`、`ingest.ocr` 的型別與工廠、`ingest.accuracy` | 無 |
+| （基底） | `common`、`rag`、`pdf.box`、`pdf.glyph_text`、`pdf.line_grouping`、`pdf.line_runs`、`ingest.ocr` 的型別與工廠、`ingest.accuracy` | `markdown-it-py`（`common.markdown_headings`） |
 | `pdf` | 其餘 `pdf` 模組 | `pypdfium2`、`pillow` |
 | `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime`、`onnx` |
 | `form` | `ingest.form` | `ocr`、`pdf`、`numpy`、`opencv-python-headless` |

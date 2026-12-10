@@ -72,7 +72,7 @@ flowchart LR
 
 | 套件 | 模組 | 可 import | 執行期依賴 |
 |---|---|---|---|
-| `rag_ocr_core.common` | `table_chunk_format` | 無 | 無 |
+| `rag_ocr_core.common` | `table_chunk_format`、`markdown_headings` | 無 | `markdown-it-py`（`markdown_headings`） |
 | `rag_ocr_core.rag` | `fusion`、`rerank`、`selection`、`metrics`、`kb_store` | `common` | 無 |
 | `rag_ocr_core.pdf` | `box`、`glyph_text`、`line_grouping`、`line_runs`、`text_layer`、`glyphs`、`rasterize`、`page_furniture` | `common` | `pdf` extra；前四個模組除外 |
 | `rag_ocr_core.ingest` | `ocr`、`document`、`form`、`docling_ocr`、`accuracy` | `common`、`pdf` | 見 [依賴](packaging.md) |
@@ -98,7 +98,6 @@ flowchart LR
 
 | 搬入 | 落點 | 呼叫端仍提供 |
 |---|---|---|
-| Markdown 標題的認定、抽取與剝除 | `common` | —。`common` 加上 `markdown-it-py`，日誌用標準庫 `logging` |
 | 版面框，以及一次轉一段頁、只交框的 Docling 呼叫 | `ingest` | 完整的 `docling` 與 `torch` |
 | 串流切塊：逐字歸框、平切、整表、跨頁表、切下時記下 `line_runs` | `ingest` | 標題判斷函式、視覺轉寫 |
 | Office 表格裡已共用 `table_chunk_format` 的分段 | `ingest` | 問答檔的組裝 |
