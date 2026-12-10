@@ -1,6 +1,6 @@
 # rag-ocr-core — agent guidance
 
-架構與呼叫面在 `README.md`。依賴端以 git tag 鎖版引用。本倉**公開**，不收單一專案的領域知識。
+規格在 `docs/`，索引是 `README.md`。依賴端以 git tag 鎖版引用。本倉**公開**，不收單一專案的領域知識。
 
 ## 依賴方向（沒有工具守門，靠 review）
 
