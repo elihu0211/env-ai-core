@@ -191,3 +191,26 @@ def test_rapidocr_settings_go_through_native_params(monkeypatch: pytest.MonkeyPa
         assert isinstance(inner.rec.postprocess_op, BanCharsDecoder)
     else:
         assert inner.loaded == []
+
+
+@pytest.mark.parametrize(
+    ("det_model", "expected"),
+    [(None, ("v5", "mobile")), ("ppocrv5_mobile", ("v5", "mobile")), ("ppocrv6_small", ("v6", "small"))],
+)
+def test_det_model_selects_the_detector_only(
+    monkeypatch: pytest.MonkeyPatch, det_model: str | None, expected: tuple[str, str]
+) -> None:
+    import sys
+
+    fake = _FakeRapidOcrModule()
+    monkeypatch.setitem(sys.modules, "rapidocr", fake)
+    config = RapidOcrConfig(threads=1) if det_model is None else RapidOcrConfig(threads=1, det_model=det_model)
+    RapidOcrEngine(config)._load()
+    (inner,) = fake.instances
+    assert (inner.params["Det.ocr_version"], inner.params["Det.model_type"]) == expected
+    assert (inner.params["Rec.ocr_version"], inner.params["Rec.model_type"]) == ("v6", "small")
+
+
+def test_unknown_det_model_is_rejected_before_loading() -> None:
+    with pytest.raises(ValueError, match="unknown det_model"):
+        RapidOcrConfig(det_model="ppocrv9")
