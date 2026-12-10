@@ -1,7 +1,7 @@
 [project]
 name = "envai-core"
 version = "0.11.0"
-description = "跨專案共用的資料清洗與 RAG 核心函式庫"
+description = "任何專案可用的 RAG 與 OCR 函式庫：檢索排序、PDF 文字幾何、整頁辨字與 Docling 外掛。"
 readme = "README.md"
 requires-python = ">=3.14"
 authors = [
