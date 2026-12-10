@@ -1,6 +1,6 @@
 [project]
 name = "rag-ocr-core"
-version = "0.14.0"
+version = "0.15.0"
 description = "檢索融合與收斂、PDF 文字幾何、整頁辨字、Docling OCR 外掛。"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -18,9 +18,11 @@ pdf = [
 ]
 # rag_ocr_core.ingest.ocr：RapidOCR（3.10 起附 PP-OCRv6 small 辨識模型）。RapidOcrEngine 固定用 ONNX Runtime 推論，
 # 而 rapidocr 不把任何推論引擎列為依賴，所以 onnxruntime 要自己宣告，否則只裝這個 extra 的引擎載不起來。
+# onnx 用來把限定解碼的遮罩加進辨識模型。
 ocr = [
-    "rapidocr>=3.10.0",
+    "rapidocr>=3.10.0,<4",
     "onnxruntime>=1.20",
+    "onnx>=1.19",
 ]
 # rag_ocr_core.ingest.form：rapidocr 本身就依賴 opencv-python-headless；這裡明列是因為 form 直接 import cv2。
 form = [

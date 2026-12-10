@@ -13,7 +13,7 @@
 |---|---|---|
 | （基底） | `common`、`rag`、`pdf.box`、`pdf.glyph_text`、`pdf.line_grouping`、`pdf.line_runs`、`ingest.ocr` 的型別與工廠 | 無 |
 | `pdf` | 其餘 `pdf` 模組 | `pypdfium2`、`pillow` |
-| `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime` |
+| `ocr` | `RapidOcrEngine.recognize` | `rapidocr`、`onnxruntime`、`onnx` |
 | `form` | `ingest.form` | `ocr`、`numpy`、`opencv-python-headless` |
 | `docling` | Docling 外掛類別 | `ocr`、`docling-slim`（不含 `torch`）、`pydantic` |
 | `ingest` | `ocr`、`form`、`docling` | 上面三個 extra |

@@ -1,4 +1,4 @@
-"""通用 OCR 契約、限定解碼、行過濾與工廠測試（全合成測資，不依賴 rapidocr 與 numpy）。"""
+"""通用 OCR 契約、行過濾與工廠測試（全合成測資，rapidocr 用替身；跑真模型的在 `test_ocr_model.py`）。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import pytest
 
 from rag_ocr_core.ingest import ocr
 from rag_ocr_core.ingest.ocr import (
-    BanCharsDecoder,
     OcrEngine,
     OcrPage,
     RapidOcrConfig,
@@ -23,26 +22,6 @@ from rag_ocr_core.ingest.ocr import (
     register_ocr_engine,
     registered_ocr_engines,
 )
-
-
-class _FakePreds:
-    """不依賴 numpy 的 3D 機率陣列替身，驗證 BanCharsDecoder 不修改原陣列。"""
-
-    def __init__(self, data: list[list[list[float]]]) -> None:
-        self.data = [[list(step) for step in batch] for batch in data]
-
-    def copy(self) -> _FakePreds:
-        return _FakePreds(self.data)
-
-    def __setitem__(self, key: tuple[slice, slice, list[int]], value: float) -> None:
-        _, _, indices = key
-        for batch in self.data:
-            for step in batch:
-                for idx in indices:
-                    step[idx] = value
-
-    def argmax_first_batch(self) -> list[int]:
-        return [max(range(len(step)), key=step.__getitem__) for step in self.data[0]]
 
 
 def test_load_banned_chars_skips_comments_and_blank_lines(tmp_path: Path) -> None:
@@ -61,16 +40,6 @@ def test_banned_indices_maps_matching_chars_only() -> None:
 def test_banned_indices_raises_when_nonempty_chars_match_nothing() -> None:
     with pytest.raises(RuntimeError, match="no banned characters"):
         banned_indices({"a": 1, "b": 2}, "甲乙")
-
-
-def test_ban_chars_decoder_zeros_banned_probs_without_mutating_input() -> None:
-    def decoder(preds: _FakePreds) -> list[int]:
-        return preds.argmax_first_batch()
-
-    preds = _FakePreds([[[0.0, 0.0, 0.0, 0.9, 0.1], [0.0, 0.0, 0.8, 0.0, 0.0]]])
-    out = BanCharsDecoder(decoder, [3])(preds)
-    assert out == [4, 2]
-    assert preds.data[0][0][3] == 0.9
 
 
 def test_has_han_and_keep_line_filter_low_score_non_han_only() -> None:
@@ -112,7 +81,7 @@ def test_register_custom_ocr_engine_and_unknown_kind_error(monkeypatch: pytest.M
 
 
 def test_ocr_module_respects_layer_boundary_and_lazy_import() -> None:
-    """ingest.ocr 不得 import rag，且頂層不得 import rapidocr／docling。"""
+    """ingest.ocr 不得 import rag，且頂層不得 import 任何 extra 才有的套件。"""
     tree = ast.parse(Path(ocr.__file__).read_text(encoding="utf-8"))
     top_imports: list[str] = []
     all_imports: list[str] = []
@@ -128,11 +97,11 @@ def test_ocr_module_respects_layer_boundary_and_lazy_import() -> None:
             all_imports.append(node.module)
 
     assert not any(m.startswith("rag_ocr_core.rag") for m in all_imports)
-    assert not any(m.startswith(("rapidocr", "docling")) for m in top_imports)
+    assert not any(m.startswith(("rapidocr", "docling", "onnx", "numpy")) for m in top_imports)
 
 
 class _FakeRapidOcrModule:
-    """假的 rapidocr 模組：記下建構參數與載入了哪些模型，不載入任何推論套件。"""
+    """假的 rapidocr 模組：只記下建構參數，不載入任何推論套件。"""
 
     class ModelType:
         MOBILE = "mobile"
@@ -146,37 +115,24 @@ class _FakeRapidOcrModule:
         self.instances: list[Any] = []
         module = self
 
-        class _Decoder:
-            def __init__(self) -> None:
-                self.dict = {"甲": 1, "乙": 2}
-
-        class _Rec:
-            postprocess_op: Any = _Decoder()
-
         class RapidOCR:
             def __init__(self, params: dict[str, Any]) -> None:
                 self.params = params
-                self.loaded: list[str] = []
-                self.rec = _Rec()
                 module.instances.append(self)
 
-            def _load_det_model(self) -> None:
-                self.loaded.append("det")
-
-            def _load_rec_model(self) -> _Rec:
-                self.loaded.append("rec")
-                return self.rec
-
         self.RapidOCR = RapidOCR
+        self.__file__ = "/fake/rapidocr/__init__.py"
 
 
 @pytest.mark.parametrize("banned", ["", "甲"])
 def test_rapidocr_settings_go_through_native_params(monkeypatch: pytest.MonkeyPatch, banned: str) -> None:
-    """輸入形狀、批次與長邊上限走 RapidOCR 的 params；只有限定解碼需要先建辨識模型（沒有公開的解碼掛鉤）。"""
+    """輸入形狀、批次、長邊上限與限定解碼都只走 RapidOCR 公開的 params。"""
     import sys
 
     fake = _FakeRapidOcrModule()
     monkeypatch.setitem(sys.modules, "rapidocr", fake)
+    masked: list[tuple[Path, str]] = []
+    monkeypatch.setattr(ocr, "_write_restricted_model", lambda source, _target, chars: masked.append((source, chars)))
     engine = RapidOcrEngine(
         RapidOcrConfig(threads=1, banned_chars=banned, max_side_len=3000, rec_min_width=256, rec_batch_num=4)
     )
@@ -185,12 +141,12 @@ def test_rapidocr_settings_go_through_native_params(monkeypatch: pytest.MonkeyPa
     assert inner.params["Global.max_side_len"] == 3000
     assert inner.params["Rec.rec_img_shape"] == [3, 48, 256]
     assert inner.params["Rec.rec_batch_num"] == 4
-    assert "det" not in inner.loaded
     if banned:
-        assert inner.loaded == ["rec"]
-        assert isinstance(inner.rec.postprocess_op, BanCharsDecoder)
+        assert masked == [(Path("/fake/rapidocr/models/PP-OCRv6_rec_small.onnx"), banned)]
+        assert inner.params["Rec.model_path"].endswith("PP-OCRv6_rec_small.onnx")
     else:
-        assert inner.loaded == []
+        assert masked == []
+        assert "Rec.model_path" not in inner.params
 
 
 @pytest.mark.parametrize(

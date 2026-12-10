@@ -8,7 +8,10 @@
 import contextlib
 import math
 import os
+import shutil
+import tempfile
 import threading
+import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +24,8 @@ type DetModel = Literal["ppocrv5_mobile", "ppocrv6_small"]
 
 # 偵測模型 → rapidocr 的 (OCRVersion, ModelType) 成員名稱。
 _DET_MODELS = {"ppocrv5_mobile": ("PPOCRV5", "MOBILE"), "ppocrv6_small": ("PPOCRV6", "SMALL")}
+#: 辨識模型的檔名；隨 rapidocr 的 wheel 附帶。
+_REC_MODEL = "PP-OCRv6_rec_small.onnx"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,20 +111,30 @@ def reading_order(boxes: Sequence[Sequence[Sequence[float]]]) -> list[int]:
     return order
 
 
-class BanCharsDecoder:
-    """包住 CTC 解碼器，取最大機率前把禁用字的機率歸零；不改動傳入的陣列。"""
+def _write_restricted_model(source: Path, target: Path, banned: str) -> None:
+    """把辨識模型 *source* 裡 *banned* 各字的輸出機率歸零，寫成 *target*。
 
-    def __init__(self, inner: Any, indices: Sequence[int]) -> None:
-        self._inner = inner
-        self._indices = list(indices)
+    遮罩做在模型的計算圖裡、不掛在 RapidOCR 的解碼器上：只依賴 ONNX 格式與它公開的 ``Rec.model_path``，
+    它改推論或解碼的實作都不受影響。
+    """
+    import numpy
+    import onnx
 
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._inner, name)
+    model = onnx.load(source)
+    characters = next(prop.value for prop in model.metadata_props if prop.key == "character").splitlines()
+    # CTC 輸出的類別順序（PaddleOCR 慣例）：blank、模型自帶的字表、空白。
+    classes = ["blank", *characters, " "]
+    mask = numpy.ones(len(classes), dtype=numpy.float32)
+    mask[banned_indices({char: index for index, char in enumerate(classes)}, banned)] = 0.0
 
-    def __call__(self, preds: Any, *args: Any, **kwargs: Any) -> Any:
-        masked = preds.copy()
-        masked[:, :, self._indices] = 0.0
-        return self._inner(masked, *args, **kwargs)
+    graph = model.graph
+    output = graph.output[0].name
+    unmasked = f"{output}_unmasked"
+    for node in graph.node:
+        node.output[:] = [unmasked if name == output else name for name in node.output]
+    graph.initializer.append(onnx.numpy_helper.from_array(mask, "charset_mask"))
+    graph.node.append(onnx.helper.make_node("Mul", [unmasked, "charset_mask"], [output]))
+    onnx.save(model, target)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,31 +176,33 @@ class RapidOcrEngine:
     def _load(self) -> Any:
         with self._lock:
             if self._engine is None:
+                import rapidocr
                 from rapidocr import ModelType, OCRVersion, RapidOCR
 
                 cfg = self._config
                 det_version, det_size = _DET_MODELS[cfg.det_model]
-                engine: Any = RapidOCR(
-                    params={
-                        "Det.ocr_version": getattr(OCRVersion, det_version),
-                        "Det.model_type": getattr(ModelType, det_size),
-                        "Det.box_thresh": cfg.det_box_thresh,
-                        "Rec.ocr_version": OCRVersion.PPOCRV6,
-                        "Rec.model_type": ModelType.SMALL,
-                        "Global.use_cls": cfg.use_cls,
-                        "Global.max_side_len": cfg.max_side_len,
-                        "Rec.rec_img_shape": [3, 48, cfg.rec_min_width],
-                        "Rec.rec_batch_num": cfg.rec_batch_num,
-                        "EngineConfig.onnxruntime.intra_op_num_threads": cfg.threads or onnx_threads(),
-                        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
-                    }
-                )
+                params: dict[str, Any] = {
+                    "Det.ocr_version": getattr(OCRVersion, det_version),
+                    "Det.model_type": getattr(ModelType, det_size),
+                    "Det.box_thresh": cfg.det_box_thresh,
+                    "Rec.ocr_version": OCRVersion.PPOCRV6,
+                    "Rec.model_type": ModelType.SMALL,
+                    "Global.use_cls": cfg.use_cls,
+                    "Global.max_side_len": cfg.max_side_len,
+                    "Rec.rec_img_shape": [3, 48, cfg.rec_min_width],
+                    "Rec.rec_batch_num": cfg.rec_batch_num,
+                    "EngineConfig.onnxruntime.intra_op_num_threads": cfg.threads or onnx_threads(),
+                    "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                }
                 if cfg.banned_chars:
-                    # RapidOCR 沒有公開的解碼掛鉤，只能包住辨識模型的 postprocess_op；
-                    # 模型延遲到第一次辨字才建，所以先用它的私有方法建出來。
-                    rec = engine._load_rec_model()  # noqa: SLF001
-                    indices = banned_indices(rec.postprocess_op.dict, cfg.banned_chars)
-                    rec.postprocess_op = BanCharsDecoder(rec.postprocess_op, indices)
+                    # RapidOCR 到第一次辨字才讀模型，所以副本要留到引擎回收為止。
+                    directory = tempfile.mkdtemp(prefix="rag-ocr-")
+                    weakref.finalize(self, shutil.rmtree, directory, ignore_errors=True)
+                    restricted = Path(directory) / _REC_MODEL
+                    bundled = Path(rapidocr.__file__).parent / "models" / _REC_MODEL
+                    _write_restricted_model(bundled, restricted, cfg.banned_chars)
+                    params["Rec.model_path"] = str(restricted)
+                engine = RapidOCR(params=params)
                 self._engine = engine
             return self._engine
 
