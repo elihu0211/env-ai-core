@@ -3,7 +3,7 @@
 分層定位：
 - ``OcrPage``、``OcrWord``、``OcrEngine`` 為純型別與 Protocol，不依賴 ``rapidocr``，
   消費端與測試可直接用於依賴注入而不必安裝重型推論套件。
-- ``RapidOcrEngine`` 封裝 PP-OCRv5 mobile 偵測與 PP-OCRv6 small 辨識（ONNX Runtime），
+- ``RapidOcrEngine`` 封裝 PP-OCR 偵測（預設 v5 mobile，可選 v6 small）與 PP-OCRv6 small 辨識（ONNX Runtime），
   延遲到第一次辨字時載入模型；任何一步載入失敗直接拋錯，不靜默降級。
 - 限定解碼（``BanCharsDecoder``）為可選策略：由消費端依目標語系傳入 ``banned_chars``，
   本模組不內建特定地區或客戶字表。
@@ -20,10 +20,14 @@ import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, get_args, runtime_checkable
 
 type OcrWord = tuple[str, float, Sequence[Sequence[float]]]
 type OcrEngineFactory = Callable[..., OcrEngine]
+type DetModel = Literal["ppocrv5_mobile", "ppocrv6_small"]
+
+# 偵測模型 → rapidocr 的 (OCRVersion, ModelType) 成員名稱。
+_DET_MODELS = {"ppocrv5_mobile": ("PPOCRV5", "MOBILE"), "ppocrv6_small": ("PPOCRV6", "SMALL")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +116,7 @@ class BanCharsDecoder:
 
 @dataclass(frozen=True, slots=True)
 class RapidOcrConfig:
-    """``RapidOcrEngine`` 參數。預設使用 PP-OCRv5 mobile 偵測與 PP-OCRv6 small 辨識。"""
+    """``RapidOcrEngine`` 參數。辨識固定用 PP-OCRv6 small。"""
 
     threads: int | None = None
     banned_chars: str = ""
@@ -124,6 +128,14 @@ class RapidOcrConfig:
     rec_batch_num: int = 6
     non_han_min_score: float = 0.6
     use_cls: bool = False
+    det_model: DetModel = "ppocrv5_mobile"
+    """偵測模型。整頁辨識用 ``ppocrv6_small`` 的字元正確率略高（不到 0.5 個百分點）；裁下的單格用它，
+    信心高的錯值反而較多，所以預設是 ``ppocrv5_mobile``。換模型前用自己的資料量過。"""
+
+    def __post_init__(self) -> None:
+        if self.det_model not in _DET_MODELS:
+            known = ", ".join(get_args(DetModel.__value__))
+            raise ValueError(f"unknown det_model {self.det_model!r}; expected one of: {known}")
 
 
 class RapidOcrEngine:
@@ -147,10 +159,11 @@ class RapidOcrEngine:
                 from rapidocr import ModelType, OCRVersion, RapidOCR
 
                 cfg = self._config
+                det_version, det_size = _DET_MODELS[cfg.det_model]
                 engine = RapidOCR(
                     params={
-                        "Det.ocr_version": OCRVersion.PPOCRV5,
-                        "Det.model_type": ModelType.MOBILE,
+                        "Det.ocr_version": getattr(OCRVersion, det_version),
+                        "Det.model_type": getattr(ModelType, det_size),
                         "Rec.ocr_version": OCRVersion.PPOCRV6,
                         "Rec.model_type": ModelType.SMALL,
                         "Global.use_cls": cfg.use_cls,

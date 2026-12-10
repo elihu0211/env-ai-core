@@ -2,6 +2,7 @@
 
 from envai_core.ingest.ocr import (
     BanCharsDecoder,
+    DetModel,
     OcrEngine,
     OcrEngineFactory,
     OcrPage,
@@ -20,6 +21,7 @@ from envai_core.ingest.ocr import (
 
 __all__ = [
     "BanCharsDecoder",
+    "DetModel",
     "OcrEngine",
     "OcrEngineFactory",
     "OcrPage",
